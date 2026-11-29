@@ -68,4 +68,25 @@ for (const d of [60, 120, 250]) { let c = 0;
   for (let k = 0; k < 240; k++) { s.step([I(), ai.input(s)]); s.ev = []; }
   ok(s.p[1].x < s.p[0].x, `① 端に追い込まれたら跳び越える: ボス ${Math.round(s.p[1].x / A.FP)} 相手 ${Math.round(s.p[0].x / A.FP)}`);
 }
+// ③ ガード・回避の後、相手が動けるようになる前に当たる反撃を選ぶ
+function punish(kit0, px, bx, inp, force){
+  const s = sim(px, bx, kit0), ai = new B.ZetsuAI(1, rnd); let started = -1, firstHit = -1, oFreeBefore = false, name = null;
+  for (let k = 0; k < 200; k++) {
+    if (force && k === force) ai.armed = 90;
+    const ib = ai.input(s);
+    if (ai.route && started < 0) { started = k; name = ai.route.name; }
+    s.step([k === 2 ? I(inp) : I(), ib]);
+    for (const e of s.ev) if (e.t === 'hit' && e.by === 1 && started >= 0 && firstHit < 0) firstHit = k;
+    s.ev = [];
+    if (started >= 0 && firstHit < 0 && ['idle', 'walk', 'crouch', 'dash', 'guard', 'jsq'].includes(s.p[0].st)) oFreeBefore = true;
+  }
+  return { started, firstHit, oFreeBefore, name, dmg: ai.lastPunish && ai.lastPunish.dmg };
+}
+{ let n = 0, okHit = 0, names = {};
+  for (let k = 0; k < 20; k++) { const r = punish('yata', 650, 800, { K: 'u' }); if (r.started >= 0) { n++; if (r.firstHit >= 0 && !r.oFreeBefore) okHit++; names[r.name] = 1; } }
+  ok(n >= 14 && okHit === n, `③ 羽跳を守った後に反撃 ${n}/20、相手が動ける前に当たった ${okHit}/${n}（${Object.keys(names).join('、')}）`); }
+{ const r = punish('common', 600, 840, { C: 'r' }, 4);
+  ok(r.started >= 0 && r.firstHit >= 0 && !r.oFreeBefore, `③ 横斬りの空振りに、動いてから反撃（${r.name}・${r.dmg}）`); }
+{ const s = sim(700, 790), ai = new B.ZetsuAI(1, rnd); s.p[0].st = 'idle'; ai.armed = 90; const r = ai.plan(s);
+  ok(!r, '③ 相手が動ける時は反撃しない'); }
 process.exit(fail ? 1 : 0);

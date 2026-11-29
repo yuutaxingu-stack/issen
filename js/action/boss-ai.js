@@ -1,14 +1,10 @@
 /* =====================================================================
-   一閃（新・一閃） イベント「八咫降臨」絶のボス「八咫」の連撃（2026-11-29 ユーザーの指定）
-   計算（sim.js）は入力だけで決まるので、盤面を写して先を読み、つながる入力の時機と向きを探してから実行する。
-   相手は「何もしない」と見込む。当たって硬直している間は相手は動けないので、つながる連撃はそのまま決まる。
-   実際の盤面が見込みとずれたら（相手が抜け出したら）、その連撃はやめて普段の動きに戻る。
-
-   ・中央で地上の相手に弱斬りが当たったら: 弱斬り三段 → 上斬り → 羽跳を二度当てる
-   ・中央で空中の相手が近いとき: ダッシュ斬りか上斬りで狩る
-   ・端で地上の相手に当たったら: 弱斬り三段 → 壁に跳ね返る相手へ弱斬りを当て続け（お手玉）、跳ね上がりが大きくなったら羽跳で締める
-   ・弱斬りの先端が届く間合いで当たったら（つながるときだけ）: 弱斬り三段 → 少し遅らせて羽跳の一度目だけ →
-     浮いた相手に弱斬り三段 → 端まで運べたら端のお手玉へ
+   一閃（新・一閃） イベント「八咫降臨」絶のボス「八咫」の動き（2026-11-29 作り直し）
+   ユーザーが命令を一つずつ足していく。いま入っている命令:
+   ① 自分は画面端に行かないようにし、相手を端に追い込むように立ち回る
+   ② 相手の攻撃には、人間らしい反応の速さ（0.2〜0.37秒）でガードか回避。
+      飛び道具はほとんどガード。八咫の「八咫烏」（ガードできない）は回避する
+   計算（sim.js）には触れず、毎コマの入力だけを作る。
    ===================================================================== */
 (function(root){
 'use strict';
@@ -16,186 +12,140 @@ const A = root.IssenAction || (typeof require === 'function' ? require('./sim.js
 const FP = A.FP, MV = A.MV;
 const I = o => Object.assign({}, A.NOIN, o || {});
 const sgn = v => v > 0 ? 1 : v < 0 ? -1 : 0;
-function clone(s){ const n = new A.Sim(s.opts); Object.assign(n, structuredClone(Object.assign({}, s))); n.ev = []; return n; }
+const CENTER = (A.WALL_L + A.WALL_R) / 2;
 
-const EDGE = 300;          // 壁からこの距離（px）までを「端」とする
-const JUGGLE_TOP = 150;    // お手玉: 相手がこの高さ（px）より上まで跳ねたら羽跳で締める
-const STUNNED = { hit: 1, tumble: 1 };
-// 端のお手玉と先端の連撃は、いまの技の数値ではつながらない（2026-11-29 調べ）。数値が決まるまで読まない
-const OPT = { juggle: false, tip: false };
-
-/* 盤面 s を写し、ボス（b）に policy(k, s) の入力を与えて最大 n コマ進める。相手は何もしない。
-   until(s, hits) が true を返したらそこで止める。返す: { s, inputs, hits, ok } */
-function run(s0, b, policy, n, until){
-  const s = clone(s0), inputs = [], hits = [], pred = [];
-  for (let k = 0; k < n; k++) {
-    const ib = policy(k, s) || I(), arr = [];
-    arr[b] = ib; arr[1 - b] = I();
-    inputs.push(ib); s.step(arr);
-    for (const e of s.ev) if (e.t === 'hit' && e.by === b) hits.push(Object.assign({ k }, e));
-    s.ev = [];
-    const o = s.p[1 - b]; pred.push([o.x, o.y, o.st]);
-    if (s.over) return { s, inputs, hits, pred, ok: until ? !!until(s, hits) : true, over: true };
-    if (until && until(s, hits)) return { s, inputs, hits, pred, ok: true };
-  }
-  return { s, inputs, hits, pred, ok: !until };
-}
-const join = (a, b) => ({ s: b.s, inputs: a.inputs.concat(b.inputs), hits: a.hits.concat(b.hits), pred: a.pred.concat(b.pred), over: b.over });
-const EMPTY = s => ({ s, inputs: [], hits: [], pred: [] });
-
-function dirKeys(dx, dy){ const o = {}; if (dx > 0) o.R = 1; if (dx < 0) o.L = 1; if (dy > 0) o.U = 1; if (dy < 0) o.D = 1; return o; }
-const towardOf = (s, b) => sgn(s.p[1 - b].x - s.p[b].x) || s.p[b].face;
-// 次の一手が「つながった」か: その技が当たり、連撃の数が増えている
-const landed = (mvs, c0) => (s, hits) => hits.some(h => mvs.includes(h.mv) && h.combo > c0);
-function nearWall(s, b){ const o = s.p[1 - b], d = towardOf(s, b); return d > 0 ? (A.WALL_R - o.x) / FP < EDGE : (o.x - A.WALL_L) / FP < EDGE; }
-
-/* 一つの技を、押す時機 d を 0..dmax で早い順に試し、つながった最初のものを返す */
-function tryPress(st, b, make, mvs, dmax, n){
-  const c0 = st.s.p[b].combo;
-  for (let d = 0; d <= dmax; d++) {
-    const r = run(st.s, b, make(d), n || 60, landed(mvs, c0));
-    if (r.ok && !r.over) return join(st, r);
-    if (r.ok && r.over) return Object.assign(join(st, r), { over: true });
-  }
-  return null;
-}
-// 斬（向きなし）を d コマ目に押す。walk = 押す前に歩く向き（1 相手へ / 0 / -1 離れる）
-const pressA = (b, walk) => d => (k, s) => k < d ? (walk ? dirKeys(walk * towardOf(s, b), 0) : I()) : k === d ? I({ A: 1 }) : I();
-const pressC = (b, c) => d => (k, s) => k === d ? I({ C: c }) : I();
-
-/* 弱斬りの二段目・三段目 */
-function chain(st, b){
-  let r = tryPress(st, b, pressA(b, 0), ['jab2'], 14);
-  if (!r || r.over) return r;
-  return tryPress(r, b, pressA(b, 0), ['jab3'], 16);
-}
-/* 羽跳: d コマ目に技スティック上、一度目の向き d1、二度目の向き d2（null なら一度で止める） */
-function haneP(b, d, d1, d2){
-  return (k, s) => {
-    const p = s.p[b], t = towardOf(s, b);
-    if (k < d) return I();
-    if (k === d) return I(Object.assign({ K: 'u' }, dirKeys(d1[0] * t, d1[1])));
-    if (p.st !== 'atk' || p.mv !== 'hane') return I();
-    const f = p.mvf, m = MV.hane;
-    if (f < m.s) return I(dirKeys(d1[0] * t, d1[1]));
-    if (d2 && f >= m.s + 9 && f < m.s + 14) return I(dirKeys(d2[0] * t, d2[1]));
-    return I();
-  };
-}
-const D8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [1, -1], [-1, -1], [0, -1]];
-function hane(st, b, two, dmax){
-  const c0 = st.s.p[b].combo, firsts = [[1, 1], [0, 1], [1, 0]];
-  for (let d = 0; d <= (dmax || 10); d++) for (const d1 of firsts) {
-    for (const d2 of two ? D8.filter(q => q[0] !== d1[0] || q[1] !== d1[1]) : [null]) {
-      const r = run(st.s, b, haneP(b, d, d1, d2), 70, (s, hits) => {
-        const hs = hits.filter(h => (h.mv === 'hane' || h.mv === 'haneX') && h.combo > c0);
-        return two ? hs.length >= 2 : hs.length >= 1;
-      });
-      if (r.ok) return join(st, r);
-    }
-  }
-  return null;
-}
-/* 羽跳の一度目だけの後、地上に降りるまで待つ（相手は浮いている） */
-function waitLand(st, b){
-  const r = run(st.s, b, () => I(), 60, s => s.p[b].ground && (s.p[b].st === 'idle' || s.p[b].st === 'walk'));
-  return r.ok ? join(st, r) : null;
-}
-/* 弱斬り一段目を当て直す（歩いて間合いを合わせる） */
-function jab1(st, b, dmax){
-  for (let d = 0; d <= (dmax || 24); d++) for (const w of [0, 1, -1]) {
-    const r = tryPress(st, b, () => pressA(b, w)(d), ['jab1'], 0, 50);
-    if (r) return r;
-  }
-  return null;
-}
-
-/* 端のお手玉: 弱斬りを当て続け、高く跳ねたら羽跳で締める */
-function juggle(st, b){
-  let cur = st;
-  for (let n = 0; n < 12; n++) {
-    const o = cur.s.p[1 - b];
-    if (cur.s.over) return cur;
-    if (o.y / FP > JUGGLE_TOP || n >= 8) { const f = hane(cur, b, true, 14) || hane(cur, b, false, 14); return f || cur; }
-    const r = jab1(cur, b, 20);
-    if (!r) { const f = hane(cur, b, true, 14) || hane(cur, b, false, 14); return f || cur; }
-    cur = r;
-  }
-  return cur;
-}
-/* 弱斬りの一段目が当たった瞬間に、どの連撃にするか決めて入力を全部作る */
-function planAfterJab(s, b){
-  const st = EMPTY(s);
-  const ch = chain(st, b);
-  if (!ch) return null;
-  if (ch.over) return ch;
-  if (OPT.juggle && nearWall(ch.s, b)) return juggle(ch, b);
-  // 先端の間合い: 遅らせ羽跳（一度目）→ 弱斬り三段 → 端ならお手玉
-  const tip = !OPT.tip ? null : (() => {
-    const h = hane(ch, b, false, 20); if (!h || h.over) return h;
-    const l = waitLand(h, b); if (!l) return null;
-    const j = jab1(l, b, 16); if (!j || j.over) return j;
-    const c = chain(j, b); if (!c || c.over) return c;
-    return nearWall(c.s, b) ? juggle(c, b) : c;
-  })();
-  if (tip && tip.hits.length >= 8) return tip;
-  // 中央: 上斬り → 羽跳を二度
-  const u = tryPress(ch, b, pressC(b, 'u'), ['utilt'], 18);
-  if (u && !u.over) return hane(u, b, true, 12) || u;
-  return u || ch;
-}
-/* 中央で空中の相手を狩る: 上斬りかダッシュ斬りの、当たる方 */
-function planAntiAir(s, b){
-  const st = EMPTY(s), c0 = s.p[b].combo;
-  const tries = [
-    d => (k, q) => k === d ? I({ C: 'u' }) : I(),
-    d => (k, q) => { const t = towardOf(q, b); return k < d ? I(Object.assign({ F: k === 0 ? 1 : 0 }, dirKeys(t, 0))) : k === d ? I({ A: 1 }) : I(); }
-  ];
-  for (let d = 0; d <= 8; d++) for (let t = 0; t < tries.length; t++) {
-    const r = run(s, b, tries[t](t ? d + 2 : d), 30, landed(['utilt', 'dashatk'], -1));
-    if (r.ok) return join(st, r);
-  }
-  return null;
-}
-
-/* ---------- 実行 ---------- */
-function BossAI(b){ this.b = b; this.plan = null; this.k = 0; this.cool = 0; this.lastJab = -1; }
-BossAI.prototype.reset = function(){ this.plan = null; this.cool = 0; };
-/* 毎コマ呼ぶ。入力を返せば連撃の途中、null なら普段の動き（app.js の CPU）に任せる */
-BossAI.prototype.input = function(s){
-  const b = this.b, p = s.p[b], o = s.p[1 - b];
-  if (this.plan) {
-    const q = this.plan, k = this.k;
-    // 見込みとずれたらやめる（1コマ前の相手の位置・状態を比べる）
-    if (k > 0) { const e = q.pred[k - 1]; if (!e || Math.abs(e[0] - o.x) > FP || Math.abs(e[1] - o.y) > FP || e[2] !== o.st) { this.plan = null; return null; } }
-    if (k < q.inputs.length) { this.k++; return q.inputs[k]; }
-    this.plan = null;
-  }
-  if (this.cool > 0) { this.cool--; return null; }
-  // 弱斬りの一段目が当たった → 連撃を組む
-  if (p.st === 'atk' && p.mv === 'jab1' && p.hitDone && STUNNED[o.st] && s.frame !== this.lastJab) {
-    this.lastJab = s.frame;
-    const q = planAfterJab(s, b);
-    if (q && q.inputs.length) { this.plan = q; this.k = 1; return q.inputs[0]; }
-    this.cool = 20; return null;
-  }
-  // 中央で空中の相手が近い → 狩る（6コマに一度だけ読む）
-  if (!o.ground && p.ground && (p.st === 'idle' || p.st === 'walk') && !nearWall(s, b) && Math.abs(o.x - p.x) / FP < 170 && s.frame % 6 === 0) {
-    const q = planAntiAir(s, b);
-    if (q) { this.plan = q; this.k = 1; return q.inputs[0]; }
-  }
-  // 先端の間合いで地上の相手に弱斬りを置く（当たる見込みのときだけ）
-  if (o.ground && p.ground && (p.st === 'idle' || p.st === 'walk') && s.frame % 4 === 0) {
-    const dist = Math.abs(o.x - p.x) / FP;
-    if (dist > 60 && dist < 100) {
-      const r = run(s, b, (k) => k === 0 ? I({ A: 1 }) : I(), 12, (q, hits) => hits.some(h => h.mv === 'jab1'));
-      if (r.ok) return I({ A: 1 });
-    }
-  }
-  return null;
+/* 数値（ここを変えると性格が変わる） */
+const T = {
+  edge: 300,        // ① 壁からこの距離（px）より内側を「端」とみなし、自分は入らない
+  keep: 150,        // ① 相手との間合い（px）。これより遠ければ詰め、近すぎれば少し下がる
+  keepBand: 30,
+  react: [13, 22],  // ② 相手の技が出てから反応するまでのコマ（60コマ = 1秒。13〜22 = 0.22〜0.37秒）
+  dodge: 0.3,       // ② 攻撃に回避で応える割合（残りはガード）
+  shotGuard: 0.9,   // ② 飛び道具をガードする割合（残りは回避）
+  reach: 230,       // ② この距離（px）より近い技にだけ応える（踏み込む技・居合は reachLunge）
+  reachLunge: 420,
+  crowDodgeF: 8     // ② 八咫烏が体に触れるまであと何コマで、烏に向かって前へ転がるか（前方回避の無敵 4〜15コマで烏をくぐる）
 };
 
-const API = { OPT, BossAI, planAfterJab, planAntiAir, run, clone, EDGE, JUGGLE_TOP };
+function ZetsuAI(b, rnd){
+  this.b = b; this.rnd = rnd || Math.random;
+  this.reset();
+}
+ZetsuAI.prototype.reset = function(){
+  this.seenAtk = null;     // 気づいた相手の技（始まったコマ + 技名）
+  this.react = null;       // { at: 反応するコマ, kind: 'guard'|'dodge', until: 守り続けるコマ }
+  this.hold = 0;           // ガードを続ける残りコマ
+  this.dodgeStep = 0;      // 回避の入力の段（1: 守を押す → 2: 向きを入れる）
+  this.dodgeDir = 0;
+  this.seenPj = new Set();
+  this.crow = null;        // 気づいた八咫烏 { at: 気づけるコマ, q: 烏 }
+  this.seenCrowMv = null;
+  this.escape = 0;         // 端から抜ける跳びの残りコマ
+};
+const rint = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+
+ZetsuAI.prototype.input = function(s){
+  const b = this.b, p = s.p[b], o = s.p[1 - b], r = this.rnd;
+  const dx = (o.x - p.x) / FP, dist = Math.abs(dx), toward = sgn(dx) || p.face;
+  const free = ['idle', 'walk', 'crouch', 'dash', 'guard', 'unguard', 'land'].includes(p.st);
+  const myWall = toward > 0 ? (p.x - A.WALL_L) / FP : (A.WALL_R - p.x) / FP; // 背中側の壁までの距離
+
+  /* ---------- ② 相手の攻撃に気づく ---------- */
+  if (o.st === 'atk' && MV[o.mv] && !MV[o.mv].noBox) {
+    const id = (s.frame - o.mvf) + ':' + o.mv;
+    if (this.seenAtk !== id) {
+      this.seenAtk = id;
+      const m = MV[o.mv], far = m.lunge || m.iai ? T.reachLunge : T.reach;
+      if (dist < far) this.react = { at: s.frame - o.mvf + rint(r, T.react[0], T.react[1]), kind: r() < T.dodge ? 'dodge' : 'guard', mv: o.mv, start: s.frame - o.mvf };
+    }
+  }
+  // 八咫烏の構え（烏が出るまで25コマ）も目で見て気づく
+  if (o.st === 'atk' && o.mv === 'yatagarasu') {
+    const id = 'c' + (s.frame - o.mvf);
+    if (this.seenCrowMv !== id) { this.seenCrowMv = id; this.crow = { at: s.frame - o.mvf + rint(r, T.react[0], T.react[1]), q: null }; }
+  }
+  // 飛び道具: 八咫烏は回避、ほかはほとんどガード
+  for (const q of s.pj) {
+    if (q.o === b) continue;
+    const key = q.gid != null ? 'g' + q.gid : q;
+    if (this.seenPj.has(key)) continue;
+    this.seenPj.add(key);
+    const at = s.frame + rint(r, T.react[0], T.react[1]);
+    if (q.crow) { if (!this.crow) this.crow = { at, q }; else this.crow.q = q; }
+    else if (!this.react || this.react.at > at) this.react = { at, kind: r() < T.shotGuard ? 'guard' : 'dodge', pj: q, start: s.frame };
+  }
+  if (this.seenPj.size > 200) this.seenPj.clear();
+
+  // 八咫烏: 気づいた後、届く直前に烏へ向かって前へ転がる（空中なら空中回避）
+  if (this.crow && s.frame >= this.crow.at) {
+    const q = s.pj.find(x => x === this.crow.q || (x.crow && x.o !== b));
+    const winding = o.st === 'atk' && o.mv === 'yatagarasu' && o.mvf < MV.yatagarasu.s;
+    if (!q && winding) { // まだ構えの途中: 烏が出る所と時を見込む（近いと出た瞬間に触れるので、先に転がる）
+      const cx = o.x + o.face * 50 * FP, gap = Math.abs(cx - p.x) / FP - (A.CROW.w / 2 + 22), close = (A.CROW.speed * o.face - p.vx) * sgn(p.x - cx) / FP;
+      const f = (MV.yatagarasu.s - o.mvf) + (gap <= 0 ? 0 : close > 0 ? gap / close : 99);
+      if (sgn(p.x - cx) === o.face && f <= T.crowDodgeF && (free || !p.ground)) { this.crow = null; return p.ground ? this.dodgeNow(p, 'fwd', toward) : I({ G: 1 }); }
+    } else if (!q) this.crow = null;
+    else {
+      // 烏（幅64）と体（幅44）が重なり始めるまでのコマ。重なるのは約15コマで、その場回避の無敵（15コマ）では抜けきれないので、
+      // 地上では烏に向かって前へ転がってくぐる（すれ違う速さが倍になり、重なりが約6コマで終わる）。空中は空中回避（無敵26コマ）
+      const gap = Math.abs(q.x - p.x) / FP - (A.CROW.w / 2 + 22), close = (q.vx - p.vx) * sgn(p.x - q.x) / FP, f = close > 0 ? gap / close : 99, coming = sgn(p.x - q.x) === sgn(q.vx);
+      if (!coming) this.crow = null;
+      else if (f <= T.crowDodgeF && (free || !p.ground)) { this.crow = null; return p.ground ? this.dodgeNow(p, 'fwd', sgn(q.x - p.x)) : I({ G: 1 }); }
+    }
+  }
+
+  /* ---------- ② 反応の時が来たら、守るか避ける ---------- */
+  if (this.react && s.frame >= this.react.at) {
+    const R = this.react; this.react = null;
+    const still = R.pj ? s.pj.includes(R.pj) : (o.st === 'atk' && o.mv === R.mv && s.frame - o.mvf === R.start && o.mvf < MV[o.mv].s + MV[o.mv].a);
+    if (still && free) {
+      if (R.kind === 'guard' || !p.ground) {
+        const m = R.pj ? null : MV[o.mv];
+        this.hold = R.pj ? 24 : Math.max(6, m.s + m.a - o.mvf + 4);
+        if (!p.ground) return I({ G: 1 }); // 空中は空中回避
+      } else {
+        // 後ろへ転がる。背中が端に近ければ、その場回避（端へは行かない）
+        return this.dodgeNow(p, myWall < T.edge + 120 ? 'spot' : 'back', toward);
+      }
+    }
+  }
+  if (this.dodgeStep) return this.dodgeNext(p);
+  if (this.hold > 0) {
+    this.hold--;
+    // 守っている間に、相手の技がもう終わっていれば早めに離す
+    if (o.st !== 'atk' && !s.pj.some(q => q.o !== b) && this.hold > 4) this.hold = 4;
+    return I({ G: 1 });
+  }
+
+  /* ---------- ① 立ち回り: 端に行かず、相手を端へ ---------- */
+  if (this.escape > 0) { // 端から抜ける: 相手の上を跳び越える
+    this.escape--;
+    const k = 40 - this.escape, o2 = dirOf(toward);
+    if (k <= 2) o2.J = 1; else if (k >= 12 && k <= 14 && p.jumps > 0) o2.J = 1;
+    if (p.ground && k > 6) this.escape = 0;
+    return I(o2);
+  }
+  if (!p.ground) return I(dirOf(sgn(CENTER - p.x))); // 空中は中央寄りへ流れる
+  if (!free) return I();
+  if (myWall < T.edge && dist < 260) { this.escape = 40; return I({ J: 1 }); } // 背中が端: 跳び越えて入れ替わる
+  const want = T.keep;
+  if (dist > want + T.keepBand) return I(dirOf(toward));                 // 詰める（相手は下がるしかない）
+  if (dist < want - T.keepBand && myWall > T.edge + 60) return I(dirOf(-toward)); // 近すぎ: 少し下がる（端へは下がらない）
+  return I();
+};
+function dirOf(d){ return d > 0 ? { R: 1 } : d < 0 ? { L: 1 } : {}; }
+/* 回避は二コマに分けて入れる（守を押して構え → 向きを入れると転がる／下でその場回避） */
+ZetsuAI.prototype.dodgeNow = function(p, kind, toward){
+  this.dodgeStep = 1; this.dodgeKind = kind; this.dodgeDir = kind === 'back' ? -toward : toward; // 'fwd' は toward の向きへ
+  return I({ G: 1 });
+};
+ZetsuAI.prototype.dodgeNext = function(p){
+  const k = this.dodgeKind; this.dodgeStep = 0;
+  if (k === 'spot') return I({ G: 1, D: 1 });
+  return I(Object.assign({ G: 1 }, dirOf(this.dodgeDir)));
+};
+
+const API = { ZetsuAI, T };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 root.IssenBossAI = API;
 })(typeof window !== 'undefined' ? window : globalThis);

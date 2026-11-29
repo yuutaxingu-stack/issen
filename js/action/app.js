@@ -310,7 +310,7 @@ function startMode(mode){
   sim = new A.Sim(mode === 'train' ? { training: true, kits: kitsFor(mode), dashRoll: rollFor(mode) } : { toWin: mode === 'cpu' || mode === 'boss' ? 1 : 2, kits: kitsFor(mode), dashRoll: rollFor(mode), hp: mode === 'boss' ? [null, BOSS[GAME.boss].hp] : null });
   if (mode === 'cpu') cpuReset(1);
   if (mode === 'boss') { cpuReset(1); CPU.lv = BOSS[GAME.boss].lv; }
-  BAI = mode === 'boss' && GAME.boss === '絶' && window.IssenBossAI ? new IssenBossAI.BossAI(1) : null; // 絶の八咫は連撃を読む（js/action/boss-ai.js）
+  BAI = mode === 'boss' && GAME.boss === '絶' && window.IssenBossAI ? new IssenBossAI.ZetsuAI(1) : null; // 絶の八咫はユーザーの命令だけで動く（js/action/boss-ai.js）
   GAME.cos = [MYCOS, mode === 'boss' ? BOSS[GAME.boss].cos : null];
   GAME.kats = katsFor(mode);
   GAME.phase = mode === 'train' ? 'fight' : 'intro';
@@ -352,7 +352,7 @@ function stepOnce(){
   const i0 = readHuman(0);
   if (GAME.mode === 'train') { const s = inputSym(i0), hs = FX.hist;
     if (hs.length && hs[0].s === s) hs[0].n++; else { hs.unshift({ s, n: 1 }); if (hs.length > 16) hs.pop(); } }
-  const i1 = GAME.mode === 'train' ? readDummy(sim) : GAME.mode === 'boss' && BAI ? (BAI.input(sim) || cpuInput()) : GAME.mode === 'cpu' || GAME.mode === 'boss' ? cpuInput() : readHuman(1);
+  const i1 = GAME.mode === 'train' ? readDummy(sim) : GAME.mode === 'boss' && BAI ? BAI.input(sim) : GAME.mode === 'cpu' || GAME.mode === 'boss' ? cpuInput() : readHuman(1);
   sim.step([i0, i1]);
   for (const e of sim.ev) onEvent(e);
   sim.ev = [];

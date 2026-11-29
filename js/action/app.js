@@ -265,7 +265,8 @@ const FX = { ouka: [], grow: [null, null], pflash: 0, gone: [], parts: [], texts
 const cam = { x: 800, y: 0, z: 1 };
 
 function clearFx(){ FX.cut = null; WORLD.f = WORLD.m = 0; FX.ouka = []; FX.grow = [null, null]; FX.pflash = 0; FX.gone = []; FX.finish = null; FX.trails = [[], []]; FX.combo = [null, null]; FX.texts = []; FX.parts = []; FX.ys = [[], []]; FX.yv = []; FX.iv = []; FX.black = 0; FX.lockPrev = null; WORLD.tot = 0; }
-function resetRound(){ sim.resetRound(); clearFx(); }
+let BAI = null;
+function resetRound(){ sim.resetRound(); clearFx(); if (BAI) BAI.reset(); }
 /* 持たせる刀（新・一閃の特殊技）。common＝今の共通の技、ouka＝桜華 */
 /* 持たせる刀: 一閃（index.html）で集めた刀から選ぶ。刀の技は桜華だけ固有、ほかは共通。
    持っている刀の一覧は一閃のタイトルが置いていく（issen-action-arm-v1）。勝ちは issen-action-out-v1 に積み、一閃が銭と戦績に足す */
@@ -309,6 +310,7 @@ function startMode(mode){
   sim = new A.Sim(mode === 'train' ? { training: true, kits: kitsFor(mode), dashRoll: rollFor(mode) } : { toWin: mode === 'cpu' || mode === 'boss' ? 1 : 2, kits: kitsFor(mode), dashRoll: rollFor(mode), hp: mode === 'boss' ? [null, BOSS[GAME.boss].hp] : null });
   if (mode === 'cpu') cpuReset(1);
   if (mode === 'boss') { cpuReset(1); CPU.lv = BOSS[GAME.boss].lv; }
+  BAI = mode === 'boss' && GAME.boss === '絶' && window.IssenBossAI ? new IssenBossAI.BossAI(1) : null; // 絶の八咫は連撃を読む（js/action/boss-ai.js）
   GAME.cos = [MYCOS, mode === 'boss' ? BOSS[GAME.boss].cos : null];
   GAME.kats = katsFor(mode);
   GAME.phase = mode === 'train' ? 'fight' : 'intro';
@@ -350,7 +352,7 @@ function stepOnce(){
   const i0 = readHuman(0);
   if (GAME.mode === 'train') { const s = inputSym(i0), hs = FX.hist;
     if (hs.length && hs[0].s === s) hs[0].n++; else { hs.unshift({ s, n: 1 }); if (hs.length > 16) hs.pop(); } }
-  const i1 = GAME.mode === 'train' ? readDummy(sim) : GAME.mode === 'cpu' || GAME.mode === 'boss' ? cpuInput() : readHuman(1);
+  const i1 = GAME.mode === 'train' ? readDummy(sim) : GAME.mode === 'boss' && BAI ? (BAI.input(sim) || cpuInput()) : GAME.mode === 'cpu' || GAME.mode === 'boss' ? cpuInput() : readHuman(1);
   sim.step([i0, i1]);
   for (const e of sim.ev) onEvent(e);
   sim.ev = [];

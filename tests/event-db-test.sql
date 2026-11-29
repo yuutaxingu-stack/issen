@@ -71,3 +71,10 @@ select pg_temp.ok((public.event_state('yata') ->> 'paid')::int = 1300, '130羽 �
 select pg_temp.ok((select coins from public.saves where id = '11111111-1111-1111-1111-111111111111') = 1400, '銭が増えた');
 select pg_temp.ok((public.event_state('yata') ->> 'paid')::int = 0, '二度は替わらない');
 select pg_temp.expect_err($$select public.event_mini('yata', 10)$$, '終わりました');
+
+\echo '--- 図鑑: イベントの二つ名は、持っていない人には出ない'
+insert into auth.users values ('22222222-2222-2222-2222-222222222222', '{"login":"bbb","name":"乙"}');
+select pg_temp.as_('22222222-2222-2222-2222-222222222222');
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(public.zukan() -> 'titles') j where j ->> 'id' like 'ev_%'), '持っていない人の図鑑に出ない');
+select pg_temp.as_('11111111-1111-1111-1111-111111111111');
+select pg_temp.ok(exists (select 1 from jsonb_array_elements(public.zukan() -> 'titles') j where j ->> 'id' = 'ev_karasu'), '手に入れた人の図鑑には出る');

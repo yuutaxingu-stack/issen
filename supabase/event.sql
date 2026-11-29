@@ -122,10 +122,11 @@ insert into public.event_bosses (event, tier, name, costume, first_f, again_f, o
   ('yata', '絶', '八咫',       'yata_kan', 150, 75, 5)
 on conflict (event, tier) do update set name = excluded.name, costume = excluded.costume, first_f = excluded.first_f, again_f = excluded.again_f, ord = excluded.ord;
 
+-- イベントの二つ名は図鑑に出さない（katana に無い刀 'ev_yata' を入れると、神様と手に入れた人にしか見えない。2026-11-29 ユーザー指定）
 insert into public.title_catalog (id, name, note, ord, katana) values
-  ('ev_kourin',  '八咫降臨',   'イベント「八咫降臨」のショップで替えた', 300, 'yata'),
-  ('ev_karasu',  '烏を討つ者', 'イベント「八咫降臨」のショップで替えた', 301, 'yata'),
-  ('ev_nisshoku','日蝕',       'イベント「八咫降臨」のショップで替えた', 302, 'yata')
+  ('ev_kourin',  '八咫降臨',   'イベント「八咫降臨」のショップで替えた', 300, 'ev_yata'),
+  ('ev_karasu',  '烏を討つ者', 'イベント「八咫降臨」のショップで替えた', 301, 'ev_yata'),
+  ('ev_nisshoku','日蝕',       'イベント「八咫降臨」のショップで替えた', 302, 'ev_yata')
 on conflict (id) do update set name = excluded.name, note = excluded.note, ord = excluded.ord, katana = excluded.katana;
 
 insert into public.event_items (event, id, kind, arg, amount, price, lim, ready, name, note, ord) values

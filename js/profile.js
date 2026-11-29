@@ -98,7 +98,7 @@
   // どこでも data-pid の付いた名前を触ると、その人の名乗りが開く
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-pid]');
-    if (!t || !t.dataset.pid || t.closest('#pf')) return;
+    if (!t || !t.dataset.pid || t.closest('#pf') || e.target.closest('[data-nopid]')) return;
     e.preventDefault(); e.stopPropagation();
     openProfile(t.dataset.pid);
   }, true);

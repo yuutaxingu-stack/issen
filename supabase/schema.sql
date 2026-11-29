@@ -293,6 +293,18 @@ begin
 end;
 $$;
 
+-- 番付などで見かけた人へ、相手の id で申請する（相手のコードは見せずに、中で send_friend_request を使う。2026-11-29）
+create or replace function public.send_friend_request_id(p_id uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare c text;
+begin
+  if auth.uid() is null then raise exception 'ログインしていません'; end if;
+  select code into c from public.profiles where id = p_id;
+  if c is null then raise exception 'その人は見つかりません'; end if;
+  return public.send_friend_request(c);
+end;
+$$;
+
 -- 届いた申請に答える（承認 true / 拒否 false）
 create or replace function public.respond_friend_request(p_other uuid, p_accept boolean) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -459,7 +471,7 @@ $$;
 revoke execute on all functions in schema public from public, anon;
 grant execute on function public.login_available(text) to anon, authenticated;
 grant execute on function
-  public.set_name(text), public.find_by_code(text), public.send_friend_request(text),
+  public.set_name(text), public.find_by_code(text), public.send_friend_request(text), public.send_friend_request_id(uuid),
   public.respond_friend_request(uuid, boolean), public.remove_friend(uuid),
   public.send_invite(uuid, text), public.cancel_invite(uuid), public.respond_invite(uuid, boolean),
   public.match_heartbeat(uuid), public.report_result(uuid, jsonb), public.leave_match(uuid),

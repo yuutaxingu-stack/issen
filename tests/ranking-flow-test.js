@@ -16,7 +16,7 @@ const USERS = { aaa: '11111111-1111-1111-1111-111111111111', bbb: '22222222-2222
 let sqlMissing = false, offline = false;
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = id => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: id, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, aud: 'authenticated' }) + '.sig';
-const TYPES = { p: 'jsonb', p_n: 'int', p_id: 'uuid', p_limit: 'int' };
+const TYPES = { p: 'jsonb', p_n: 'int', p_id: 'uuid', p_limit: 'int', p_other: 'uuid', p_accept: 'boolean' };
 
 async function mk(browser, guest){
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
@@ -52,7 +52,8 @@ async function mk(browser, guest){
         return json(400, { code: 'P0001', message: m, details: null, hint: null });
       }
     }
-    return json(200, []);   // friendships / invites など
+    if (u.pathname === '/rest/v1/friendships') return json(200, me && !+(u.searchParams.get('offset') || 0) ? JSON.parse(sql("select coalesce(json_agg(json_build_object('a',a,'b',b,'requester',requester,'status',status)),'[]') from public.friendships where :'me' in (a::text, b::text)", { me })) : []);
+    return json(200, []);   // invites など
   });
   const p = await ctx.newPage();
   p.on('pageerror', e => { console.log('ページのエラー', String(e)); fails++; });
@@ -118,6 +119,28 @@ const rows = p => p.$$eval('#r_list li', ls => ls.map(l => l.innerText.replace(/
   ok(/丁/.test(r[0]) && /30人抜き/.test(r[0]) && !r.some(x => /神/.test(x)), '全員の勝ち抜き（神様の99人抜きは出ない）: ' + JSON.stringify(r));
   ok(/三位　3人中/.test(await p.textContent('#r_me')), '自分の位: ' + (await p.textContent('#r_me')).replace(/\s+/g, ' '));
   await p.screenshot({ path: out + '/rank-all-cpu.png' });
+
+  console.log('--- 全員の番付からフレンド申請する');
+  const cell = who => p.$eval('#r_list', (l, who) => { const li = [...l.querySelectorAll('li')].find(x => x.querySelector('.onm').textContent.includes(who)); return li ? li.querySelector('.radd').innerText.trim() : null; }, who);
+  await p.evaluate(() => IssenNet.refreshFriends()); await p.waitForTimeout(300);
+  ok(await cell('丁') === '申請中' && await cell('乙') === '友' && await cell('甲') === '', '申請中・フレンド・自分の出し分け: 丁=' + await cell('丁') + ' 乙=' + await cell('乙') + ' 甲=' + JSON.stringify(await cell('甲')));
+  sql("delete from public.friendships where b = '44444444-4444-4444-4444-444444444444'");
+  await p.evaluate(() => IssenNet.refreshFriends()); await p.waitForTimeout(300);
+  ok(await cell('丁') === '申請', 'フレンドでない人には「申請」');
+  await p.screenshot({ path: out + '/rank-all-req.png' });
+  await p.click('#r_list button[data-req="send"]');
+  await p.waitForFunction(() => /申請を送りました/.test(document.getElementById('r_msg').textContent), null, { timeout: 10000 });
+  ok(await cell('丁') === '申請中' && await p.isHidden('#pf'), '押すと申請中になる（名乗りは開かない）');
+  ok(sql("select status || requester from public.friendships where b = '44444444-4444-4444-4444-444444444444'") === 'pending11111111-1111-1111-1111-111111111111', 'サーバーに申請が入る');
+  await p.screenshot({ path: out + '/rank-all-sent.png' });
+  sql("update public.friendships set requester = '44444444-4444-4444-4444-444444444444' where b = '44444444-4444-4444-4444-444444444444'");
+  await p.evaluate(() => IssenNet.refreshFriends()); await p.waitForTimeout(300);
+  ok(await cell('丁') === '承認', '相手から来ていれば「承認」');
+  await p.click('#r_list button[data-req="accept"]');
+  await p.waitForFunction(() => /フレンドになりました/.test(document.getElementById('r_msg').textContent), null, { timeout: 10000 });
+  ok(await cell('丁') === '友', '承認するとフレンド');
+  sql("update public.friendships set requester = '11111111-1111-1111-1111-111111111111', status = 'pending' where b = '44444444-4444-4444-4444-444444444444'");
+  await p.evaluate(() => IssenNet.refreshFriends());
   await p.click('.rtabs button[data-tab="power"]');
   await p.waitForFunction(() => /1074/.test(document.getElementById('r_list').innerText), null, { timeout: 10000 });
   r = await rows(p);

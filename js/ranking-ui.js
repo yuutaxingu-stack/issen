@@ -13,6 +13,8 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kn = n => (I && I.kn) ? I.kn(n) : String(n);
   let tab = 'power', game = 'issen', scope = 'friend', data = null, loading = false, err = '';
+  let flash = '', flashT = 0, lastShown = '';
+  const busy = {};   // 申請を送っている途中の人
   const cache = {};   // 読み込んだ番付（遊び方・フレンド/全員・全員なら番付の種類ごと）
   try { tab = localStorage.getItem('issen-rank-tab') || 'power'; game = localStorage.getItem('issen-rank-game') === 'action' ? 'action' : 'issen';
         scope = localStorage.getItem('issen-rank-scope') === 'all' ? 'all' : 'friend'; } catch (e) {}
@@ -44,7 +46,7 @@
     }
   };
 
-  function open(){ el.hidden = false; render(); load(); if (window.IssenZetsu) window.IssenZetsu.refresh(); }
+  function open(){ lastShown = ''; el.hidden = false; render(); load(); if (window.IssenZetsu) window.IssenZetsu.refresh(); }
   if (window.IssenZetsu) window.IssenZetsu.on(() => render());
   function close(){ el.hidden = true; }
   $('m_rank').addEventListener('click', open);
@@ -101,6 +103,36 @@
     return a.map((r, i) => { if (f(r) !== last) { no = i + 1; last = f(r); } return { r, no }; });
   }
 
+  // 全員の番付で、その人へのフレンド申請の札（自分・フレンド・申請中は出し分け）
+  function addCell(r){
+    if (r.me || !N || !N.user) return '<span class="radd"></span>';
+    const has = a => (N[a] || []).some(p => p.id === r.id);
+    let b;
+    if (has('friends')) b = '<span class="rfr">友</span>';
+    else if (has('outgoing')) b = '<span class="rfr wait">申請中</span>';
+    else if (busy[r.id]) b = '<span class="rfr wait">…</span>';
+    else if (has('incoming')) b = '<button class="rreq ok" data-req="accept" data-id="' + esc(r.id) + '">承認</button>';
+    else b = '<button class="rreq" data-req="send" data-id="' + esc(r.id) + '">申請</button>';
+    return '<span class="radd" data-nopid>' + b + '</span>';
+  }
+  function say(t){ flash = t; clearTimeout(flashT); flashT = setTimeout(() => { flash = ''; render(); }, 4000); render(); }
+  $('r_list').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-req]');
+    if (!b || !N || !N.user) return;
+    const id = b.dataset.id, name = (data && data.rows || []).find(r => r.id === id);
+    const nm = name ? name.name : '相手';
+    busy[id] = true; render();
+    try {
+      if (b.dataset.req === 'accept') { await N.respond(id, true); say(nm + 'とフレンドになりました'); }
+      else {
+        const res = await N.requestId(id);
+        say(res === 'accepted' ? nm + 'とフレンドになりました' : res === 'already' ? nm + 'とはもうフレンドです' : nm + 'へフレンド申請を送りました');
+      }
+    } catch (x) {
+      say(missing(x) ? '番付からの申請はまだ準備中です' : x.message || String(x));
+    } finally { delete busy[id]; render(); }
+  });
+
   function render(){
     if (el.hidden) return;
     const T = TABS[tab] || TABS.power;
@@ -118,17 +150,21 @@
     else if (!loggedIn) msg = '番付は、自分とフレンドの記録を並べます。オンラインでログインすると見られます。';
     else if (err) msg = err;
     else if (loading && !data) msg = '読み込んでいます…';
-    $('r_msg').textContent = msg;
+    $('r_msg').textContent = msg || flash;
 
     const rows = loggedIn && data && !err ? data.rows || [] : [];
     // 全員の番付は、サーバーが付けた位（同じ値は同じ位）をそのまま使う
     const list = all ? rows.map(r => ({ r, no: r.no })) : ranked(rows, T.val);
-    if (all && data && !err && !rows.length && !msg) $('r_msg').textContent = tab === 'power' ? 'まだ誰も対戦していません' : 'まだ誰も載っていません';
+    if (all && data && !err && !rows.length && !msg && !flash) $('r_msg').textContent = tab === 'power' ? 'まだ誰も対戦していません' : 'まだ誰も載っていません';
+    $('r_list').classList.toggle('rall', all);
+    // 同じ番付を描き直すとき（申請を押したなど）は、並びの浮かび上がりを繰り返さない
+    const shown = keyOf() + '|' + tab + '|' + rows.length;
+    $('r_list').classList.toggle('still', shown === lastShown); lastShown = shown;
     $('r_list').innerHTML = list.map(({ r, no }, i) =>
       '<li data-pid="' + esc(r.id) + '" class="' + (r.me ? 'me ' : '') + (no <= 3 ? 'top' + no : '') + '" style="animation-delay:' + Math.min(i, 12) * 45 + 'ms">' +
         '<span class="rno"><span>' + kn(no) + '</span></span>' +
         '<span class="rwho"><span class="onm">' + esc(r.name) + (window.IssenZetsu ? window.IssenZetsu.mark(r.id) : '') + (window.IssenProfile ? window.IssenProfile.tag(r.id) : '') + '</span>' + (T.sub(r) ? '<small>' + esc(T.sub(r)) + '</small>' : '') + '</span>' +
-        '<span class="rval">' + T.cell(r) + '</span>' +
+        '<span class="rval">' + T.cell(r) + '</span>' + (all ? addCell(r) : '') +
       '</li>').join('');
 
     const mine = all ? (data && !err && data.mine ? { r: data.mine, no: data.mine.no } : null) : list.find(x => x.r.me);

@@ -198,6 +198,12 @@
     if (error) throw new Error(jp(error));
     await refreshFriends(); return data;
   };
+  // 相手の id で申請する（番付の全員から。サーバーの send_friend_request_id）
+  N.requestId = async function(id){
+    const { data, error } = await N.sb.rpc('send_friend_request_id', { p_id: id });
+    if (error) throw Object.assign(new Error(jp(error)), { code: error.code });
+    await refreshFriends(); return data;
+  };
   N.respond = async function(id, ok){
     const { error } = await N.sb.rpc('respond_friend_request', { p_other: id, p_accept: ok });
     if (error) throw new Error(jp(error));

@@ -1792,13 +1792,13 @@ function zRun(c,k,o){ o=Object.assign({flip:true},o||{});
         // 刃: 鞘の中にある間は鯉口より先を隠す
         x.save(); if(t<Cd){ x.beginPath(); x.rect(-W,-200,kx0+mouthI*sc+W,kh+400); x.clip(); }
         x.shadowColor=rgba(T.hot,.85); x.shadowBlur=24;
-        if(t>=Cd&&ZHD.complete&&ZHD.naturalWidth){ const hh=kw*ZHD.naturalHeight/ZHD.naturalWidth; x.drawImage(ZHD,bx,(kh-hh)/2,kw,hh); } else x.drawImage(KB,bx,0,kw,kh); x.restore();
+        const useHd=t>=Cd&&ZHD.complete&&ZHD.naturalWidth, BI=useHd?ZHD:KB, bh=useHd?kw*ZHD.naturalHeight/ZHD.naturalWidth:kh, by=(kh-bh)/2;
+        x.drawImage(BI,bx,by,kw,bh); x.restore();
         // 鯉口の火花
         if(t<Cd){ const mx=kx0+mouthI*sc, g2=x.createRadialGradient(mx,kh*.45,0,mx,kh*.45,60); g2.addColorStop(0,rgba(T.pale,.95)); g2.addColorStop(1,rgba(T.hot,0)); x.globalCompositeOperation='lighter'; x.fillStyle=g2; x.fillRect(mx-60,kh*.45-60,120,120); x.globalCompositeOperation='source-over'; }
         // 抜き終わりの閃光と、刃を流れる光
         if(t>Cd&&t<Cd+0.5){ x.save(); x.globalCompositeOperation='lighter'; x.globalAlpha=1-(t-Cd)/0.5; x.fillStyle=rgba(T.pale,.6); x.fillRect(-W,-H,W*3,H*3); x.restore(); }
-        if(t>D){ const sx=bx+kw*(0.3+((t-D)*.4%1)*0.72); const lg=x.createLinearGradient(sx-60,0,sx+60,0); lg.addColorStop(0,'rgba(255,255,255,0)'); lg.addColorStop(.5,rgba(T.pale,.75)); lg.addColorStop(1,'rgba(255,255,255,0)');
-          x.globalCompositeOperation='lighter'; x.fillStyle=lg; x.fillRect(sx-60,kh*.25,120,kh*.3); x.globalCompositeOperation='source-over'; }
+        if(t>D) zGleam(x,BI,bx,by,kw,bh,0.3+((t-D)*.4%1)*0.72,T,sc0);
       }
       x.restore();
       if(!ZS.burst&&t>Cd){ ZS.burst=1; for(const p of P){ p.x=W*.15+Math.random()*W*.7; p.y=ky+(Math.random()-.5)*60; p.v=-120+Math.random()*80; p.kx=(Math.random()-.5)*600; } }
@@ -1813,6 +1813,17 @@ function zRun(c,k,o){ o=Object.assign({flip:true},o||{});
   };
   ZS.raf=requestAnimationFrame(frame);
   return ZS;
+}
+// 刃を流れる光: 光の帯を別の canvas に描き、刀の絵の形で切り抜いてから明るく足す（反りの強い八咫でも刃からはみ出さない）
+const ZGL={c:null};
+function zGleam(x,img,dx,dy,dw,dh,u,T,s){
+  s=s||1; const w=Math.ceil(dw*s), h=Math.ceil(dh*s); let c=ZGL.c; if(!c) c=ZGL.c=document.createElement('canvas');
+  if(c.width!==w||c.height!==h){ c.width=w; c.height=h; } const g=c.getContext('2d');
+  g.globalCompositeOperation='source-over'; g.clearRect(0,0,w,h);
+  const cx=u*w, bw=60*s, lg=g.createLinearGradient(cx-bw,0,cx+bw,0);
+  lg.addColorStop(0,'rgba(255,255,255,0)'); lg.addColorStop(.5,rgba(T.pale,.75)); lg.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=lg; g.fillRect(cx-bw,0,bw*2,h);
+  g.globalCompositeOperation='destination-in'; g.drawImage(img,0,0,w,h); g.globalCompositeOperation='source-over';
+  x.save(); x.shadowBlur=0; x.globalCompositeOperation='lighter'; x.drawImage(c,dx,dy,dw,dh); x.restore();
 }
 /* 日食: 黒い日のまわりに、真珠色のコロナ。細い筋が何百本も重なって柔らかく広がり、いくつかの方向へ長い吹き流しが伸びる
    コロナは一度だけ別の canvas に描いておき、ゆっくり回して揺らぐように重ねる */

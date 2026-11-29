@@ -91,7 +91,8 @@ for (const id in MV) {
 const BOXES = (typeof module !== 'undefined' && module.exports) ? (function(){ try { return require('./boxes.js'); } catch (e) { return {}; } })() : (root.IssenActionBoxes || {});
 for (const id in MV) if (BOXES[id]) MV[id].boxes = BOXES[id];
 function curBox(p){
-  const m = MV[p.mv], b = m.boxes ? m.boxes[Math.min(m.boxes.length - 1, Math.max(0, p.mvf - m.s))] : m.box;
+  const m = MV[p.mv]; let b = m.boxes ? m.boxes[Math.min(m.boxes.length - 1, Math.max(0, p.mvf - m.s))] : m.box;
+  if (m.iai && b && b[0] > -10) b = [-10, b[1], b[0] + b[2] + 10, b[3]]; // 居合は体の際から当たる（画面端で密着すると刃の先が相手を越えて外れていた）
   if (!m.aura || !b) return b || m.aura;
   const u = m.aura, x0 = Math.min(b[0], u[0]), y0 = Math.min(b[1], u[1]); // 花びらを纏う技は体のまわりも当たる
   return [x0, y0, Math.max(b[0] + b[2], u[0] + u[2]) - x0, Math.max(b[1] + b[3], u[1] + u[3]) - y0];
@@ -429,6 +430,7 @@ Sim.prototype.update = function(p, o){
     if (m.hover && p.mvf <= m.lunge[1]) p.vy = 0;
     if (m.shoki && p.mvf >= m.lunge[0] && p.mvf <= m.lunge[1]) p.vx = p.face * Math.trunc((SHOKI.d0 + SHOKI.dPer * p.chg) * FP / (m.lunge[1] - m.lunge[0] + 1));
     else if (m.lunge && p.mvf >= m.lunge[0] && p.mvf <= m.lunge[1]) p.vx = p.face * m.lunge[2];
+    if (m.iai && p.mvf <= m.s + m.a && sgn(o.x - p.x) === p.face && Math.abs(o.x - p.x) <= 44 * FP + Math.abs(p.vx)) { p.vx = 0; p.x = o.x - p.face * 44 * FP; } // 居合の踏み込みは相手の手前で止まる（入れ替わらない）
     if (m.shoki && p.mvf === m.lunge[1] + 1) p.vx = 0; // 踏み込みはぴたりと止まる
     if (m.shoki && p.mvf >= m.lunge[0] && p.mvf < m.s) { // 初虧: 踏み込みながら前の索敵に相手が入るのを待ち、入ったら斬る。入らなければ斬らずに終わる
       const det = box(p, [0, 10, SHOKI.dw, SHOKI.dh]);
@@ -739,7 +741,10 @@ Sim.prototype.applyHit = function(a, d, m, s, pj){
   } else {
     let kx = Math.floor(m.kb[0] * kbs / 100), ky = Math.floor(m.kb[1] * kbs / 100);
     d.mv = null; d.chargeF = 0;
-    if (m.flinch) {
+    if (m.iai) { // 居合が当たった相手はその場でダウン（吹き飛ばない）
+      d.vx = 0; if (d.ground) { d.st = 'down'; d.f = C.downF; d.downT = 0; d.vy = 0; d.kd = false; ev.push({ t: 'down', p: d.i, x: d.x, y: d.y }); }
+      else { d.st = 'tumble'; d.vy = Math.min(0, d.vy); d.kd = true; d.dfall = true; d.ff = false; }
+    } else if (m.flinch) {
       d.st = 'hit'; d.vx = dir * kx; if (!d.ground) d.vy = Math.min(d.vy, 0); d.ff = false;
     } else if (ky > 0 || !d.ground) {
       d.st = 'tumble'; d.ground = false; d.plat = -1; d.vx = dir * kx; d.vy = ky > 0 ? ky : m.kb[1] < 0 ? ky : Math.max(300, d.vy); d.ff = false;

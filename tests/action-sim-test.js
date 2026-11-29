@@ -348,3 +348,10 @@ console.log(fail ? fail + ' 件失敗' : 'すべて成功'); process.exit(fail ?
 { const s = new A.Sim({ training: true }); const p = s.p[1]; p.wallF = 60; p.st = 'down'; p.f = 0; let minDown = 60;
   for (let k = 0; k < 200 && p.st !== 'idle'; k++) { s.step([I(), I()]); if (p.st !== 'idle') minDown = Math.min(minDown, p.wallF); }
   const after = p.wallF; ok(minDown === 60 && p.st === 'idle' && after >= 58, '背水の猶予はダウン・起き上がりの間は減らない (' + minDown + ' → 起きて ' + after + ')'); }
+
+// 居合: 画面端でも当たる・入れ替わらない・当たった相手はその場でダウン（2026-11-29）
+{ const r = []; for (const [x1, d] of [[800, 100], [800, 250], [A.WALL_R / A.FP, 100], [A.WALL_R / A.FP, 30], [A.WALL_L / A.FP, -100]]) {
+    const s = new A.Sim({ toWin: 2 }); const a = s.p[0], b = s.p[1]; b.x = x1 * A.FP; a.x = (x1 - d) * A.FP; a.face = Math.sign(d); b.face = -a.face; b.st = 'stun'; b.stun = 90; b.gd = 0;
+    const hp = b.hp, bx = b.x; let swapped = false; s.step([I({ G: 1 }), I()]); for (let k = 0; k < 30; k++) { s.step([I(), I()]); if (Math.sign(b.x - a.x) !== a.face) swapped = true; }
+    r.push((hp - b.hp === 2000 && !swapped && b.st === 'down' && Math.abs(b.x - bx) < 2 * A.FP) ? 'o' : 'x(' + (hp - b.hp) + ',' + swapped + ',' + b.st + ')'); }
+  ok(r.every(v => v === 'o'), '居合は中央・遠め・画面端でも当たり、入れ替わらず、相手はその場でダウン ' + r.join(' ')); }

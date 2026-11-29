@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
-<link rel="stylesheet" href="css/event.css?v=1">
+<link rel="stylesheet" href="css/event.css?v=2">
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -56,6 +56,8 @@
   <section class="pane" id="p_boss" hidden>
     <h2>ボス戦</h2>
     <p class="hint">新・一閃の一本勝負。前のボスを倒すと次に挑めます。初めて倒すと羽が多くもらえます。</p>
+    <label class="kat"><span>持っていく刀</span><select id="e_kat"></select></label>
+    <p class="hint" id="e_katw"></p>
     <div class="bosses" id="e_bosses"></div>
   </section>
 
@@ -83,6 +85,6 @@
 <script src="js/no-link.js"></script>
 <script src="js/net.js"></script>
 <script src="js/costume.js?v=1"></script>
-<script src="js/event.js?v=1"></script>
+<script src="js/event.js?v=2"></script>
 </body>
 </html>

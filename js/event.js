@@ -85,7 +85,27 @@ function render(){
       <div class="bi"><span class="tg">${b.tier}</span><b>${esc(b.name)}</b><small>${n ? `倒した ${n} 回　次は ${b.again} 羽` : `初めて倒すと ${b.first} 羽`}</small></div>
       <button type="button" data-boss="${esc(b.tier)}" ${can ? '' : 'disabled'}>${can ? '挑む' : '前のボスを倒すと'}</button></div>`;
   }).join('');
+  katPick();
   drawFigs();
+}
+/* 持っていく刀: 新・一閃と同じ記録（issen-action-kit2 の一つ目）に入れる。一覧はタイトルが置いていく持ち物（issen-action-arm-v1） */
+function katPick(){
+  const el = $('e_kat'); if (!el || el.dataset.done) return; el.dataset.done = '1';
+  let snap = null, kits = null;
+  try { snap = JSON.parse(localStorage.getItem('issen-action-arm-v1') || 'null'); } catch (e) {}
+  try { kits = JSON.parse(localStorage.getItem('issen-action-kit2') || 'null'); } catch (e) {}
+  const owned = (snap && Array.isArray(snap.owned) ? snap.owned : []).slice();
+  if (!owned.some(k => k.id === 'mumei')) owned.unshift({ id: 'mumei', mei: '無銘', tier: '並' });
+  const has = id => owned.some(k => k.id === id);
+  if (!Array.isArray(kits)) kits = [snap && snap.equip && has(snap.equip[0]) ? snap.equip[0] : 'mumei', snap && snap.equip && has(snap.equip[1]) ? snap.equip[1] : 'mumei'];
+  const ORD = { '絶': 0, '幻': 1, '極': 2, '上': 3, '並': 4 };
+  owned.sort((a, b) => (ORD[a.tier] ?? 5) - (ORD[b.tier] ?? 5));
+  const SKILL = { ouka: '花嵐・天桜・植樹', yata: '羽跳・初虧/食甚/復円・八咫烏' };
+  el.innerHTML = owned.map(k => `<option value="${esc(k.id)}">${esc(k.mei)}〔${esc(k.tier)}〕${SKILL[k.id] ? '　' + SKILL[k.id] : ''}</option>`).join('');
+  el.value = has(kits[0]) ? kits[0] : 'mumei';
+  const note = () => { $('e_katw').textContent = SKILL[el.value] ? 'この刀だけの技で戦えます。' : '技は共通（飛ぶ斬撃・昇り斬り・カウンター）です。'; };
+  note();
+  el.onchange = () => { kits[0] = el.value; try { localStorage.setItem('issen-action-kit2', JSON.stringify(kits)); } catch (e) {} note(); };
 }
 function drawFigs(){
   document.querySelectorAll('canvas.fig').forEach(cv => {

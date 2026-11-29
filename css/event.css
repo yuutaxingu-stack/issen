@@ -86,3 +86,6 @@ kbd{font:400 15px var(--display);border:1px solid rgba(239,232,214,.4);border-ra
 .mgend b{font:400 26px var(--display)}
 .mgend .row{margin-top:14px}
 @media (max-width:420px){.items{grid-template-columns:1fr}.hero{padding-top:18px}}
+.kat{display:flex;align-items:center;gap:10px;margin:4px 0 4px;flex-wrap:wrap}
+.kat span{font:400 16px var(--display);letter-spacing:.08em}
+.kat select{flex:1 1 200px;min-width:0;max-width:100%;font:inherit;color:var(--paper);background:rgba(12,11,14,.8);border:1px solid rgba(239,232,214,.35);border-radius:4px;padding:6px 8px}

@@ -5,7 +5,9 @@
    ② 相手の攻撃には、人間らしい反応の速さ（0.2〜0.37秒）でガードか回避。
       飛び道具はほとんどガード。八咫の「八咫烏」（ガードできない）は回避する
    ③ ガード・回避の後、相手の硬直に合わせて反撃。相手が動けるようになる前に当たる技だけを選び、
-      その中で一番ダメージ（連撃の合計）が大きいもの。歩く・走ってから出して間に合うものも比べる
+      その中で一番ダメージ（連撃の合計）が大きいもの。走ってから出して間に合うものも比べる
+   ④ 移動は常にダッシュ。同じ場面で同じ技を打たれたら覚えて、次から読んですぐガード。
+      保つ間合いはときどきランダムに変える。攻撃が当たる距離なら一番ダメージの大きい技を当てる
    計算（sim.js）には触れず、毎コマの入力だけを作る。
    ===================================================================== */
 (function(root){
@@ -19,14 +21,24 @@ const CENTER = (A.WALL_L + A.WALL_R) / 2;
 /* 数値（ここを変えると性格が変わる） */
 const T = {
   edge: 300,        // ① 壁からこの距離（px）より内側を「端」とみなし、自分は入らない
-  keep: 150,        // ① 相手との間合い（px）。これより遠ければ詰め、近すぎれば少し下がる
+  keep: [90, 280],  // ①④ 相手との間合い（px）。この幅からランダムに選び、keepF コマごとに選び直す
+  keepF: [50, 150],
   keepBand: 30,
+  readN: 2,         // ④ 同じ場面で同じ技をこの回数打たれたら読む
+  readP: 0.6,       //    その場面での割合がこれ以上なら
+  readReact: [2, 4],//    読んだ技が来たら、このコマ数でガード（読みなので速い）
+  preGuard: 20,     //    読んだ場面に入ったら、先にこのコマ数ガードして待つ
+  preCool: 50,      //    先にガードしたあと、次に先ガードするまでのコマ
+  bucket: 40,       //    場面の距離の区切り（px）
+  poke: true,       // ④ 当たる距離なら攻撃する（試しで切れるように）
+  pokeEvery: 4,     // ④ 攻撃が当たる距離か、何コマごとに確かめるか（重さ対策）
+  pokeMs: 5,
   react: [13, 22],  // ② 相手の技が出てから反応するまでのコマ（60コマ = 1秒。13〜22 = 0.22〜0.37秒）
   dodge: 0.3,       // ② 攻撃に回避で応える割合（残りはガード）
   shotGuard: 0.9,   // ② 飛び道具をガードする割合（残りは回避）
   reach: 230,       // ② この距離（px）より近い技にだけ応える（踏み込む技・居合は reachLunge）
   reachLunge: 420,
-  moveF: [0, 5, 10, 16, 24], // ③ 反撃の前に歩く／走るコマ数の候補
+  moveF: [0, 5, 10, 16, 24], // ③ 反撃の前に走るコマ数の候補（④ 移動は常にダッシュ）
   lookF: 150,       // ③ 反撃を先読みする長さ（コマ）
   comboGap: 30,     // ③ 最後に当ててからこのコマ数当たらなければ連撃は終わり
   planEvery: 3,     // ③ 反撃が見つからないとき、何コマごとに探し直すか（重さ対策）
@@ -36,6 +48,7 @@ const T = {
 
 function ZetsuAI(b, rnd){
   this.b = b; this.rnd = rnd || Math.random;
+  this.memo = new Map();   // ④ 場面ごとに相手が打った技の回数（ラウンドをまたいで覚える）
   this.reset();
 }
 ZetsuAI.prototype.reset = function(){
@@ -46,11 +59,27 @@ ZetsuAI.prototype.reset = function(){
   this.dodgeDir = 0;
   this.seenPj = new Set();
   this.crow = null;        // 気づいた八咫烏 { at: 気づけるコマ, q: 烏 }
-  this.seenCrowMv = null;
+  this.seenCrowMv = null; this.seenShotMv = null;
   this.escape = 0;         // 端から抜ける跳びの残りコマ
   this.armed = 0;          // ③ ガード・回避した後、反撃を探す残りコマ
   this.route = null;       // ③ 実行中の反撃 { seq: 毎コマの入力, k: 何コマ目, name }
   this.lastPunish = null;  // ③ 直近に選んだ反撃（試し・表示用）
+  this.keepNow = null; this.keepUntil = 0; // ④ 今の間合い
+  this.sceneKey = null;    // ④ 相手が技を出す前の場面
+  this.cool = 0;           // ④ 先ガードの休み
+  this.pokeAt = 0;
+  this.reads = 0;          // ④ 読んでガードした回数（試し用）
+};
+/* ④ 場面: 距離の区切り・相手が地上か空中か・相手が何をしていたか */
+function sceneOf(p, o){
+  const d = Math.floor(Math.abs(o.x - p.x) / FP / T.bucket);
+  const st = o.st === 'walk' || o.st === 'idle' ? 'stand' : o.st;
+  return d + ':' + (o.ground ? 'g' : 'a') + ':' + st;
+}
+ZetsuAI.prototype.predict = function(key){
+  const m = this.memo.get(key); if (!m) return null;
+  let n = 0, top = null; for (const [mv, c] of m) { n += c; if (!top || c > top[1]) top = [mv, c]; }
+  return top && top[1] >= T.readN && top[1] / n >= T.readP ? top[0] : null;
 };
 const rint = (r, a, b) => a + Math.floor(r() * (b - a + 1));
 
@@ -66,9 +95,20 @@ ZetsuAI.prototype.input = function(s){
     if (this.seenAtk !== id) {
       this.seenAtk = id;
       const m = MV[o.mv], far = m.lunge || m.iai ? T.reachLunge : T.reach;
-      if (dist < far) this.react = { at: s.frame - o.mvf + rint(r, T.react[0], T.react[1]), kind: r() < T.dodge ? 'dodge' : 'guard', mv: o.mv, start: s.frame - o.mvf };
+      // ④ この場面でこの技が来ると読めていたら、すぐガード。読めていなくても覚える
+      const key = this.sceneKey, read = key && this.predict(key) === o.mv;
+      if (key) { const mm = this.memo.get(key) || new Map(); mm.set(o.mv, (mm.get(o.mv) || 0) + 1); this.memo.set(key, mm); }
+      if (read && dist < far) { this.reads++; this.react = { at: s.frame - o.mvf + rint(r, T.readReact[0], T.readReact[1]), kind: 'guard', mv: o.mv, start: s.frame - o.mvf, read: true }; }
+      else if (dist < far) this.react = { at: s.frame - o.mvf + rint(r, T.react[0], T.react[1]), kind: r() < T.dodge ? 'dodge' : 'guard', mv: o.mv, start: s.frame - o.mvf };
     }
   }
+  // 飛び道具の構え（飛ぶ斬撃・花嵐）も目で見て気づく。ダッシュで詰めていると、出てからでは間に合わない
+  if (o.st === 'atk' && MV[o.mv] && MV[o.mv].shot && MV[o.mv].shot !== 'crow') {
+    const id = 's' + (s.frame - o.mvf) + o.mv;
+    if (this.seenShotMv !== id) { this.seenShotMv = id; const at = s.frame - o.mvf + rint(r, T.react[0], T.react[1]);
+      if (!this.react || this.react.at > at) this.react = { at, kind: r() < T.shotGuard ? 'guard' : 'dodge', shotMv: o.mv, start: s.frame - o.mvf }; }
+  }
+  if (o.st !== 'atk') this.sceneKey = sceneOf(p, o); // 技を出す直前の場面を覚えておく
   // 八咫烏の構え（烏が出るまで25コマ）も目で見て気づく
   if (o.st === 'atk' && o.mv === 'yatagarasu') {
     const id = 'c' + (s.frame - o.mvf);
@@ -107,12 +147,12 @@ ZetsuAI.prototype.input = function(s){
   /* ---------- ② 反応の時が来たら、守るか避ける ---------- */
   if (this.react && s.frame >= this.react.at) {
     const R = this.react; this.react = null;
-    const still = R.pj ? s.pj.includes(R.pj) : (o.st === 'atk' && o.mv === R.mv && s.frame - o.mvf === R.start && o.mvf < MV[o.mv].s + MV[o.mv].a);
+    const still = R.shotMv ? ((o.st === 'atk' && o.mv === R.shotMv) || s.pj.some(q => q.o !== b && !q.crow)) : R.pj ? s.pj.includes(R.pj) : (o.st === 'atk' && o.mv === R.mv && s.frame - o.mvf === R.start && o.mvf < MV[o.mv].s + MV[o.mv].a);
     if (still && free) {
       if (R.kind === 'guard' || !p.ground) {
-        const m = R.pj ? null : MV[o.mv];
-        this.hold = R.pj ? 24 : Math.max(6, m.s + m.a - o.mvf + 4);
-        if (!R.pj) this.armed = 90;
+        const m = R.pj || R.shotMv ? null : MV[o.mv];
+        this.hold = R.shotMv ? 34 : R.pj ? 24 : Math.max(6, m.s + m.a - o.mvf + 4);
+        if (!R.pj && !R.shotMv) this.armed = 90;
         if (!p.ground) return I({ G: 1 }); // 空中は空中回避
       } else {
         // 後ろへ転がる。背中が端に近ければ、その場回避（端へは行かない）
@@ -143,6 +183,20 @@ ZetsuAI.prototype.input = function(s){
     return I({ G: 1 });
   }
 
+  /* ---------- ④ 読み: 前に同じ技を打たれた場面に入ったら、先にガードして待つ ---------- */
+  if (this.cool > 0) this.cool--;
+  if (p.ground && free && o.st !== 'atk' && !this.cool && this.sceneKey && this.predict(this.sceneKey)) {
+    const m = MV[this.predict(this.sceneKey)], far = m && (m.lunge || m.iai) ? T.reachLunge : T.reach;
+    if (dist < far) { this.cool = T.preCool; this.hold = T.preGuard; this.armed = T.preGuard + 40; this.reads++; return I({ G: 1 }); }
+  }
+
+  /* ---------- ④ 攻撃が当たる距離なら、一番ダメージの大きい技を当てる ---------- */
+  if (T.poke && p.ground && free && p.st !== 'guard' && dist < 320 && s.frame >= this.pokeAt) {
+    this.pokeAt = s.frame + T.pokeEvery;
+    const best = this.poke(s);
+    if (best) { this.lastPoke = best; this.route = { seq: best.seq, k: 1, name: best.name }; return I(best.seq[0]); }
+  }
+
   /* ---------- ① 立ち回り: 端に行かず、相手を端へ ---------- */
   if (this.escape > 0) { // 端から抜ける: 相手の上を跳び越える
     this.escape--;
@@ -154,9 +208,11 @@ ZetsuAI.prototype.input = function(s){
   if (!p.ground) return I(dirOf(sgn(CENTER - p.x))); // 空中は中央寄りへ流れる
   if (!free) return I();
   if (myWall < T.edge && dist < 260) { this.escape = 40; return I({ J: 1 }); } // 背中が端: 跳び越えて入れ替わる
-  const want = T.keep;
-  if (dist > want + T.keepBand) return I(dirOf(toward));                 // 詰める（相手は下がるしかない）
-  if (dist < want - T.keepBand && myWall > T.edge + 60) return I(dirOf(-toward)); // 近すぎ: 少し下がる（端へは下がらない）
+  if (this.keepNow == null || s.frame >= this.keepUntil) { this.keepNow = rint(r, T.keep[0], T.keep[1]); this.keepUntil = s.frame + rint(r, T.keepF[0], T.keepF[1]); } // ④ 間合いをときどき変える
+  const want = this.keepNow;
+  const dash = d => p.st === 'dash' && p.face === d ? I(dirOf(d)) : I(Object.assign({ F: 1 }, dirOf(d))); // ④ 移動は常にダッシュ
+  if (dist > want + T.keepBand) return dash(toward);                 // 詰める（相手は下がるしかない）
+  if (dist < want - T.keepBand && myWall > T.edge + 160) return dash(-toward); // 近すぎ: 下がる（ダッシュは滑るので、端の手前で早めにやめる）
   return I();
 };
 function dirOf(d){ return d > 0 ? { R: 1 } : d < 0 ? { L: 1 } : {}; }
@@ -182,7 +238,7 @@ ZetsuAI.prototype.plan = function(s){
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
   // 歩く／走るの途中の盤面を一度だけ計算して写しておき、そこから技ごとに試す（重さ対策）
   const pres = [{ name: '', seq: [], snap: s, k0: 0 }];
-  for (const mode of ['walk', 'run']) {
+  for (const mode of ['run']) { // ④ 移動は常にダッシュ
     const w = cloneSim(s); let k = 0;
     for (const mf of T.moveF) {
       if (!mf) continue;
@@ -199,11 +255,10 @@ ZetsuAI.prototype.plan = function(s){
   // 技ごとに、近い（動かない）方から試す。当たればその技はそこまで、間に合わなければその先もやめる
   let best = null;
   for (const st of STARTERS.concat(DASHSTART)) {
-    for (const mode of ['walk', 'run']) {
+    for (const mode of ['run']) {
       for (const pr of pres) {
         if (st.dash && !pr.run) continue;
         if (pr.k0 && (mode === 'run') !== !!pr.run) continue;
-        if (!pr.k0 && mode === 'run') continue;
         if (now() - t0 > T.planMs) return best;
         const tail = st.f(d).map((x, i) => i === 0 && pr.run ? Object.assign({}, dirOf(d), x) : x);
         const r = tryRoute(pr.snap, b, tail, pr.k0);
@@ -216,24 +271,37 @@ ZetsuAI.prototype.plan = function(s){
   }
   return best;
 };
+/* ④ 今この場で出して当たる技（相手は何もしない見込み）のうち、合計ダメージが一番大きいもの */
+ZetsuAI.prototype.poke = function(s){
+  const b = this.b, p = s.p[b], o = s.p[1 - b], d = sgn(o.x - p.x) || p.face;
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
+  let best = null;
+  for (const st of STARTERS.concat(p.st === 'dash' ? DASHSTART : [])) {
+    if (now() - t0 > T.pokeMs) break;
+    const seq = st.f(d).map((x, i) => i === 0 && p.st === 'dash' ? Object.assign({}, dirOf(d), x) : x);
+    const r = tryRoute(s, b, seq, 0, true); // 飛び道具（k:'p'）で当たったものは「当たる距離」の攻撃に数えない
+    if (r && typeof r === 'object' && !(MV[r.first] && MV[r.first].k === 'p') && (!best || r.dmg > best.dmg || (r.dmg === best.dmg && r.at < best.at))) best = Object.assign({ name: st.n, seq }, r);
+  }
+  return best;
+};
 const stepIns = (b, ib) => b === 1 ? [I(), ib] : [ib, I()];
-function tryRoute(s0, b, seq, k0){
-  const s = cloneSim(s0), ob = 1 - b; let dmg = 0, at = -1, last = -1;
+function tryRoute(s0, b, seq, k0, any){
+  const s = cloneSim(s0), ob = 1 - b; let dmg = 0, at = -1, last = -1, first = null;
   for (let k = 0; k < T.lookF; k++) {
     s.step(stepIns(b, I(seq[k] || {})));
     for (const e of s.ev) {
       if (e.by !== b) continue;
       if (e.t === 'block') return 'late';    // 守られた
-      if (e.t === 'hit') { if (at < 0) at = k0 + k; last = k; dmg += e.dmg | 0; }
+      if (e.t === 'hit') { if (at < 0) { at = k0 + k; first = e.mv; } last = k; dmg += e.dmg | 0; }
     }
     s.ev = [];
     const o = s.p[ob];
-    if (at < 0 && oFree(o) && !s.lock) return 'late'; // 当たる前に相手が動けるようになった（間に合わない）
+    if (!any && at < 0 && oFree(o) && !s.lock) return 'late'; // 当たる前に相手が動けるようになった（間に合わない）
     if (at < 0 && k >= seq.length && ['idle', 'walk', 'crouch', 'land'].includes(s.p[b].st)) return 'whiff'; // 空振りで終わった
-    if (at >= 0 && ((oFree(o) && !s.lock) || k - last > T.comboGap)) break; // 連撃が終わった
+    if (at >= 0 && ((oFree(o) && !s.lock && k > last + 2) || k - last > T.comboGap)) break; // 連撃が終わった
     if (s.over) break;
   }
-  return at < 0 ? 'whiff' : { dmg, at };
+  return at < 0 ? 'whiff' : { dmg, at, first };
 }
 
 /* 回避は二コマに分けて入れる（守を押して構え → 向きを入れると転がる／下でその場回避） */

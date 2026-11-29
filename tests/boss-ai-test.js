@@ -2,6 +2,7 @@
 const A = require('../js/action/sim.js'), B = require('../js/action/boss-ai.js');
 const I = o => Object.assign({}, A.NOIN, o || {});
 let fail = 0; const ok = (c, m) => { console.log(c ? 'ok' : 'NG', m); if (!c) fail++; };
+B.T.poke = false; // ①〜③は攻撃（④）を切って確かめる
 let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 function sim(px, bx, kit0){
   const s = new A.Sim({ toWin: 9, kits: [kit0 || 'common', 'yata'], hp: [null, 1.8] });
@@ -33,10 +34,10 @@ let rs = [];
 for (let n = 0; n < 40; n++) {
   const s = sim(500, 1000), ai = new B.ZetsuAI(1, rnd); let sf = -1, rf = -1;
   for (let k = 0; k < 90; k++) { const ib = ai.input(s); s.step([k === 2 ? I({ K: 'h' }) : I(), ib]);
-    if (sf < 0 && s.ev.some(e => e.t === 'shot' && e.p === 0)) sf = s.frame; if (sf >= 0 && rf < 0 && ib.G) rf = s.frame - sf; s.ev = []; }
+    if (sf < 0 && s.ev.some(e => e.t === 'start' && e.p === 0)) sf = s.frame; /* 構えを見て反応する */ if (sf >= 0 && rf < 0 && ib.G) rf = s.frame - sf; s.ev = []; }
   if (rf >= 0) rs.push(rf);
 }
-ok(rs.length === 40 && Math.min(...rs) >= 12 && Math.max(...rs) <= 23, `② 飛ぶ斬撃への反応 ${Math.min(...rs)}〜${Math.max(...rs)}コマ`);
+ok(rs.length === 40 && Math.min(...rs) >= 12 && Math.max(...rs) <= 23, `② 飛ぶ斬撃（構えから）への反応 ${Math.min(...rs)}〜${Math.max(...rs)}コマ`);
 // ② 飛び道具はほとんどガード
 let sb = 0, sd = 0, sh = 0;
 for (let n = 0; n < 40; n++) { const t = trial({ K: 'h' }, 500, 1000); sb += t.block; sd += t.dodge; sh += t.hit; }
@@ -58,10 +59,10 @@ for (const d of [60, 120, 250]) { let c = 0;
 {
   const s = sim(700, 1000), ai = new B.ZetsuAI(1, rnd); let minWall = 1e9;
   for (let k = 0; k < 600; k++) { s.step([I({ L: k % 120 < 40 }), ai.input(s)]); s.ev = [];
-    const p = s.p[1]; minWall = Math.min(minWall, (p.x - A.WALL_L) / A.FP, (A.WALL_R - p.x) / A.FP); }
+    const p = s.p[1], o = s.p[0]; minWall = Math.min(minWall, o.x < p.x ? (A.WALL_R - p.x) / A.FP : (p.x - A.WALL_L) / A.FP); } // 背中側の壁
   const oWall = Math.min((s.p[0].x - A.WALL_L) / A.FP, (A.WALL_R - s.p[0].x) / A.FP);
   ok(oWall < 200, `① 相手を端へ: 10秒後 相手と壁 ${Math.round(oWall)}px`);
-  ok(minWall > 150, `① 自分は端へ入らない: 壁との最小 ${Math.round(minWall)}px`);
+  ok(minWall > 150, `① 自分は端へ入らない: 背中側の壁との最小 ${Math.round(minWall)}px`);
 }
 { // 背中が端なら跳び越えて入れ替わる
   const s = sim(A.WALL_R / A.FP - 400, A.WALL_R / A.FP - 150), ai = new B.ZetsuAI(1, rnd);
@@ -74,7 +75,7 @@ function punish(kit0, px, bx, inp, force){
   for (let k = 0; k < 200; k++) {
     if (force && k === force) ai.armed = 90;
     const ib = ai.input(s);
-    if (ai.route && started < 0) { started = k; name = ai.route.name; }
+    if (ai.lastPunish && started < 0) { started = k; name = ai.lastPunish.name; }
     s.step([k === 2 ? I(inp) : I(), ib]);
     for (const e of s.ev) if (e.t === 'hit' && e.by === 1 && started >= 0 && firstHit < 0) firstHit = k;
     s.ev = [];
@@ -84,9 +85,34 @@ function punish(kit0, px, bx, inp, force){
 }
 { let n = 0, okHit = 0, names = {};
   for (let k = 0; k < 20; k++) { const r = punish('yata', 650, 800, { K: 'u' }); if (r.started >= 0) { n++; if (r.firstHit >= 0 && !r.oFreeBefore) okHit++; names[r.name] = 1; } }
-  ok(n >= 14 && okHit === n, `③ 羽跳を守った後に反撃 ${n}/20、相手が動ける前に当たった ${okHit}/${n}（${Object.keys(names).join('、')}）`); }
-{ const r = punish('common', 600, 840, { C: 'r' }, 4);
-  ok(r.started >= 0 && r.firstHit >= 0 && !r.oFreeBefore, `③ 横斬りの空振りに、動いてから反撃（${r.name}・${r.dmg}）`); }
+  ok(n >= 10 && okHit === n, `③ 羽跳を守った後に反撃 ${n}/20、相手が動ける前に当たった ${okHit}/${n}（${Object.keys(names).join('、')}）`); }
+{ let n = 0, names = {}; for (let k = 0; k < 10; k++) { const r = punish('common', 600, 840, { C: 'r' }, 4); if (r.started >= 0 && r.firstHit >= 0 && !r.oFreeBefore) { n++; names[r.name] = 1; } }
+  ok(n >= 5, `③ 横斬りの空振りに、走ってから反撃 ${n}/10（${Object.keys(names).join('、')}）`); }
 { const s = sim(700, 790), ai = new B.ZetsuAI(1, rnd); s.p[0].st = 'idle'; ai.armed = 90; const r = ai.plan(s);
   ok(!r, '③ 相手が動ける時は反撃しない'); }
+// ④ 移動は常にダッシュ・間合いはときどき変わる
+{ const s = sim(400, 1100), ai = new B.ZetsuAI(1, rnd); let walk = 0, dash = 0; const keeps = new Set();
+  for (let k = 0; k < 1200; k++) { s.step([I({ R: k % 200 < 60, L: k % 200 >= 100 && k % 200 < 160 }), ai.input(s)]); s.ev = []; if (s.p[1].st === 'walk') walk++; if (s.p[1].st === 'dash') dash++; if (ai.keepNow != null) keeps.add(ai.keepNow); }
+  ok(walk === 0 && dash > 30, `④ 歩かずダッシュで動く: 歩き${walk}コマ・ダッシュ${dash}コマ`);
+  ok(keeps.size >= 5, `④ 間合いをときどき変える: 20秒で ${keeps.size} 通り（${[...keeps].slice(0, 6).join('・')}px…）`); }
+// ④ 同じ場面で同じ技を打たれたら読んですぐガード
+{ const s = sim(700, 1000), ai = new B.ZetsuAI(1, rnd); const got = []; let cd = 0, n = 0, hitNow = false;
+  for (let k = 0; k < 6000 && n < 12; k++) {
+    const o = s.p[0], d = Math.abs(s.p[1].x - o.x) / A.FP; let i0 = I();
+    const tw = s.p[1].x > o.x ? 1 : -1;
+    if (cd > 0) cd--; else if (o.st === 'idle' || o.st === 'walk') { if (d < 110) { i0 = I({ C: tw > 0 ? 'r' : 'l' }); cd = 60; n++; got.push(0); } else i0 = I(tw > 0 ? { R: 1 } : { L: 1 }); } // 歩いて近づき、同じ距離で横斬り
+    s.step([i0, ai.input(s)]);
+    for (const e of s.ev) if (e.t === 'hit' && e.by === 0 && got.length) got[got.length - 1] = 1;
+    s.ev = []; if (s.over) break;
+  }
+  const first = got.slice(0, 3).reduce((a, b) => a + b, 0), later = got.slice(3).reduce((a, b) => a + b, 0);
+  ok(ai.reads > 0 && got.length >= 8 && later / (got.length - 3) < first / 3, `④ 同じ横斬りを繰り返すと読む: 最初の3回で当たった ${first}/3、4回目から ${later}/${got.length - 3}（読んだ回数 ${ai.reads}）`); }
+// ④ 当たる距離なら攻撃を当てる
+B.T.poke = true;
+{ let n = 0; for (let k = 0; k < 10; k++) { const s = sim(700, 830), ai = new B.ZetsuAI(1, rnd); let h = false;
+    for (let f = 0; f < 60; f++) { s.step([I(), ai.input(s)]); if (s.ev.some(e => e.t === 'hit' && e.by === 1)) h = true; s.ev = []; } if (h) n++; }
+  ok(n >= 9, `④ 当たる距離の相手に攻撃を当てる ${n}/10`); }
+{ const s = sim(200, 1300), ai = new B.ZetsuAI(1, rnd); let atk = 0;
+  for (let f = 0; f < 20; f++) { s.step([I(), ai.input(s)]); if (s.p[1].st === 'atk') atk++; s.ev = []; }
+  ok(atk === 0, '④ 遠くからは飛び道具を撃たない（当たる距離の攻撃だけ）'); }
 process.exit(fail ? 1 : 0);

@@ -222,3 +222,6 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--ui);use
 .gbo{grid-column:1/-1;padding:8px 10px;border-radius:3px;border:1px dashed rgba(240,240,246,.6);background:rgba(10,10,12,.7);color:#f4f4f6;font-family:var(--ui);font-size:12.5px;letter-spacing:.08em;cursor:pointer;line-height:1.4;}
 .gbo.ask{border-style:solid;border-color:#e0405a;background:#5a0a14;color:#fff;}
 .gbo:disabled{opacity:.5;cursor:default;}
+/* イベント「八咫降臨」の入口（見える人だけ） */
+.mb.ev .mk::before{content:"";display:inline-block;width:.42em;height:.42em;border-radius:50%;background:#0b0a0d;box-shadow:0 0 0 1.5px #fffdf6,0 0 8px 2px rgba(255,250,236,.7);margin-right:.45em;vertical-align:.12em;}
+.mb.ev .ms{opacity:.75;color:#fffdf6;}

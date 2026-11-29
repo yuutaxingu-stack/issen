@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0c0b0e">
+<title>八咫降臨　一閃</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/event.css?v=1">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<div id="ev" hidden>
+  <header class="top">
+    <a class="back" href="index.html">戻る</a>
+    <div class="purse"><span class="fe" aria-hidden="true"></span><b id="e_fe">0</b><small>羽</small></div>
+  </header>
+
+  <section class="hero">
+    <h1 class="ttl" aria-label="八咫降臨"><span>八</span><span>咫</span><span>降</span><span>臨</span></h1>
+    <div class="tx">
+    <p class="lede">日が欠け、三本足の烏が舞い降りる。<br>羽を集め、烏の装束と限定の一振りを手に。</p>
+    <p class="term" id="e_term"></p>
+    <p class="godnote" id="e_god" hidden>公開前です。いまは神様アカウントにだけ見えています。</p>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="shop"><b>ショップ</b><small>羽と替える</small></button>
+    <button type="button" role="tab" data-tab="mini"><b>ミニゲーム</b><small>落羽返し</small></button>
+    <button type="button" role="tab" data-tab="boss"><b>ボス戦</b><small>並から絶へ</small></button>
+  </nav>
+
+  <section class="pane" id="p_shop" hidden>
+    <h2>ショップ</h2>
+    <div class="items" id="e_items"></div>
+    <h3>衣装を着る</h3>
+    <p class="hint">替えた衣装は、新・一閃の自分の剣士が着ます。</p>
+    <div class="wear" id="e_wear"></div>
+  </section>
+
+  <section class="pane" id="p_mini" hidden>
+    <h2>落羽返し</h2>
+    <div class="rules">
+      <p><b>黒い羽</b>が斬る輪に入ったら<kbd>斬</kbd>。<b>白い羽</b>は斬ってはいけない。</p>
+      <p>左右から迫る<b>烏</b>は、輪に届く瞬間に<kbd>返</kbd>。ぴたりと合えば明鏡止水。</p>
+      <p>白い羽を斬るか、烏に当たると命がひとつ減る。命は三つ、六十秒。</p>
+    </div>
+    <p class="stat" id="e_mstat"></p>
+    <button type="button" class="go" id="e_mgo">始める</button>
+  </section>
+
+  <section class="pane" id="p_boss" hidden>
+    <h2>ボス戦</h2>
+    <p class="hint">新・一閃の一本勝負。前のボスを倒すと次に挑めます。初めて倒すと羽が多くもらえます。</p>
+    <div class="bosses" id="e_bosses"></div>
+  </section>
+
+  <section class="godp" id="e_godp" hidden>
+    <h3>神様だけ</h3>
+    <div class="row"><button type="button" data-god="add">羽を500足す</button><button type="button" data-god="reset">進みを消す</button></div>
+  </section>
+  <p class="msg" id="e_msg" role="status"></p>
+</div>
+
+<div id="closed" class="cover" hidden><div><h2>八咫降臨</h2><p id="c_text">イベントはまだ開かれていません</p><a class="go" href="index.html">タイトルへ</a></div></div>
+<div id="loading" class="cover"><div><p>読み込み中</p></div></div>
+
+<div id="mg" hidden>
+  <canvas id="mgc"></canvas>
+  <div class="mghud"><span id="mg_t">60</span><span id="mg_s">0</span><span id="mg_l"></span></div>
+  <div class="mgpad"><button type="button" id="mg_cut" aria-label="斬">斬</button><button type="button" id="mg_ret" aria-label="返">返</button></div>
+  <div class="mgend" id="mg_end" hidden><div>
+    <h2 id="mg_h">終わり</h2><p id="mg_sc"></p><p id="mg_got"></p>
+    <div class="row"><button type="button" class="go" id="mg_again">もう一度</button><button type="button" id="mg_close">戻る</button></div>
+  </div></div>
+</div>
+
+<script src="js/online-config.js"></script>
+<script src="js/no-link.js"></script>
+<script src="js/net.js"></script>
+<script src="js/costume.js?v=1"></script>
+<script src="js/event.js?v=1"></script>
+</body>
+</html>

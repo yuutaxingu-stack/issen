@@ -51,6 +51,8 @@
               try { d = await rpc('record_win', b); }
               catch (e2) { if (!op.m || !missing(e2)) throw e2; d = await rpc('record_win', { p_finish: op.f, p_katana: op.k }); }
             }
+            // イベント（八咫降臨）の間は、ふだんの勝ちで羽が少し（同じ端末の二人対戦は数えない。開いていなければサーバーが0を返す）
+            if (op.m !== 'vs') rpc('event_win', { p_ev: 'yata' }).catch(() => {});
           }
           else if (op.t === 'best') d = await rpc('record_cpu_best', { p_n: op.n });
           else if (op.t === 'equip') d = await rpc('set_equip', { p_a: op.a, p_b: op.b });

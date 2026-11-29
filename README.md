@@ -212,3 +212,11 @@ node tests/smoke-test.js <保存先>  # 各画面でエラーが出ないか
 node tests/e2e-online.js <名前>    # 本物のSupabaseで登録〜対戦まで（利用者が2人作られます）
 node tests/e2e-disconnect.js <名前> # 対戦中の切断
 ```
+
+## イベント「八咫降臨」（2026-11-29）
+- 画面: `event.html`（`js/event.js`, `css/event.css`）。ショップ・ミニゲーム「落羽返し」・ボス戦（`action.html?m=boss&t=並〜絶`）。
+- 衣装: `js/costume.js`（棒人間に重ねて描く。新・一閃の `drawFighter` とイベント画面の見本が使う）。
+- タイトルの札: `js/event-entry.js`（`event_state` が visible を返す人だけ）。
+- サーバー: `supabase/event.sql`。公開前（`events.open = false`）は神様だけ。公開・期間は `god_event_set('yata', true, 始め, 終わり)`。
+  品・ボス・羽の量は表（event_items / event_bosses / events）を書き換えて再実行。終わると残りの羽は1羽10銭（events.feather_coin）。
+- テスト: `sh tests/event-db-test.sh`

@@ -277,14 +277,26 @@ const owns = id => SNAP.owned.some(k => k.id === id);
 const KITS = [(SNAP.equip && owns(SNAP.equip[0])) ? SNAP.equip[0] : 'mumei', (SNAP.equip && owns(SNAP.equip[1])) ? SNAP.equip[1] : 'mumei'];
 try { const k = JSON.parse(localStorage.getItem('issen-action-kit2') || 'null'); if (Array.isArray(k)) k.forEach((v, i) => { if (owns(v)) KITS[i] = v; }); } catch (e) {}
 function saveKits(){ try { localStorage.setItem('issen-action-kit2', JSON.stringify(KITS)); } catch (e) {} }
+/* イベント「八咫降臨」のボス（?m=boss&t=並〜絶）。lv = CPU の強さ、hp = 体力の倍率、kit = 技 */
+const BOSS = {
+  '並': { name: '烏の雑兵', cos: 'jingasa', lv: 0.2, hp: 1.0, kat: 'mumei' },
+  '上': { name: '烏天狗', cos: 'k_tengu', lv: 0.45, hp: 1.15, kat: null },
+  '極': { name: '黒羽の山伏', cos: 'yamabushi', lv: 0.7, hp: 1.3, kat: null },
+  '幻': { name: '夜烏', cos: 'yogarasu', lv: 0.9, hp: 1.5, kat: null },
+  '絶': { name: '八咫', cos: 'yata_kan', lv: 1.0, hp: 1.8, kat: 'yata', kit: 'yata' }
+};
+const bossTier = () => { const t = decodeURIComponent((location.search.match(/[?&]t=([^&]+)/) || [])[1] || ''); return BOSS[t] ? t : '並'; };
+const bossKat = t => BOSS[t].kat || (() => { const ids = Object.keys(window.IssenKatLook || {}).filter(id => (IssenKatLook[id].t || '並') === t); return ids[0] || 'mumei'; })();
+// 自分の衣装（イベントのショップで替えたもの）。サーバーの値を後で読み直す
+let MYCOS = null; try { MYCOS = localStorage.getItem('issen-costume') || null; } catch (e) {}
 const kitOf = id => (id === 'ouka' || id === 'yata') && owns(id) ? id : 'common'; // 絶の刀の技は、ガチャなどで手に入れた人だけ
 const rollFor = mode => [!!OPT.dashRoll, mode === 'vs' ? !!OPT.dashRoll : false];
 // 見た目の刀（技は kitsFor が決める）。CPU は相手ごとに並〜幻から一振り
 const cpuKat = n => { const ids = Object.keys(window.IssenKatLook || {}).filter(id => (IssenKatLook[id].t || '並') !== '絶'); return ids.length ? ids[(n * 7 + 3) % ids.length] : 'mumei'; };
-const katsFor = mode => mode === 'vs' ? [KITS[0], KITS[1]] : mode === 'cpu' ? [KITS[0], cpuKat(GAME.n || 1)] : [KITS[0], 'mumei'];
-const kitsFor = mode => mode === 'vs' ? [kitOf(KITS[0], mode), kitOf(KITS[1], mode)] : [kitOf(KITS[0], mode), 'common'];
+const katsFor = mode => mode === 'boss' ? [KITS[0], bossKat(GAME.boss)] : mode === 'vs' ? [KITS[0], KITS[1]] : mode === 'cpu' ? [KITS[0], cpuKat(GAME.n || 1)] : [KITS[0], 'mumei'];
+const kitsFor = mode => mode === 'boss' ? [kitOf(KITS[0], mode), BOSS[GAME.boss].kit || 'common'] : mode === 'vs' ? [kitOf(KITS[0], mode), kitOf(KITS[1], mode)] : [kitOf(KITS[0], mode), 'common'];
 function recordWin(r){ // 勝った刀の戦績と銭
-  const i = r.winner; if (i < 0 || GAME.mode === 'train' || (GAME.mode === 'cpu' && i !== 0)) return;
+  const i = r.winner; if (i < 0 || GAME.mode === 'train' || ((GAME.mode === 'cpu' || GAME.mode === 'boss') && i !== 0)) return;
   const id = KITS[i]; if (!owns(id)) return;
   const vs = GAME.mode === 'vs', coin = vs ? Math.ceil((COIN[r.tier] || 0) / 3) : COIN[r.tier] || 0; // 同じ端末の二人対戦は銭3分の1
   try { const a = JSON.parse(localStorage.getItem('issen-action-out-v1') || '[]'); const o = { f: r.name, k: id, acct: !!SNAP.acct, t: Date.now(), g: 'new' }; if (vs) o.m = 'vs'; a.push(o); localStorage.setItem('issen-action-out-v1', JSON.stringify(a.slice(-200))); } catch (e) {}
@@ -292,9 +304,12 @@ function recordWin(r){ // 勝った刀の戦績と銭
   if (coin) FX.texts.push({ s: '銭 +' + coin, x: 0, y: 0, t: 0, life: 110, screen: true });
 }
 function startMode(mode){
-  GAME.mode = mode; GAME.log = []; GAME.n = 1; GAME.t = 0; GAME.coins = 0;
-  sim = new A.Sim(mode === 'train' ? { training: true, kits: kitsFor(mode), dashRoll: rollFor(mode) } : { toWin: mode === 'cpu' ? 1 : 2, kits: kitsFor(mode), dashRoll: rollFor(mode) });
+  GAME.mode = mode; GAME.log = []; GAME.n = 1; GAME.t = 0; GAME.coins = 0; GAME.evGot = null;
+  if (mode === 'boss') GAME.boss = bossTier();
+  sim = new A.Sim(mode === 'train' ? { training: true, kits: kitsFor(mode), dashRoll: rollFor(mode) } : { toWin: mode === 'cpu' || mode === 'boss' ? 1 : 2, kits: kitsFor(mode), dashRoll: rollFor(mode), hp: mode === 'boss' ? [null, BOSS[GAME.boss].hp] : null });
   if (mode === 'cpu') cpuReset(1);
+  if (mode === 'boss') { cpuReset(1); CPU.lv = BOSS[GAME.boss].lv; }
+  GAME.cos = [MYCOS, mode === 'boss' ? BOSS[GAME.boss].cos : null];
   GAME.kats = katsFor(mode);
   GAME.phase = mode === 'train' ? 'fight' : 'intro';
   GAME.zin = mode !== 'train' && sim.p.some(p => p.kit === 'ouka') ? 110 : 0; // 絶の持ち主がいれば立ち合いの前に抜刀のカットイン
@@ -335,7 +350,7 @@ function stepOnce(){
   const i0 = readHuman(0);
   if (GAME.mode === 'train') { const s = inputSym(i0), hs = FX.hist;
     if (hs.length && hs[0].s === s) hs[0].n++; else { hs.unshift({ s, n: 1 }); if (hs.length > 16) hs.pop(); } }
-  const i1 = GAME.mode === 'train' ? readDummy(sim) : GAME.mode === 'cpu' ? cpuInput() : readHuman(1);
+  const i1 = GAME.mode === 'train' ? readDummy(sim) : GAME.mode === 'cpu' || GAME.mode === 'boss' ? cpuInput() : readHuman(1);
   sim.step([i0, i1]);
   for (const e of sim.ev) onEvent(e);
   sim.ev = [];
@@ -356,6 +371,12 @@ function afterFinish(){
   if (GAME.mode === 'train') { resetRound(); return; }
   GAME.log.push({ name: r.name, tier: r.tier, winner: r.winner });
   recordWin(r);
+  if (GAME.mode === 'boss') {
+    if (r.winner < 0) { resetRound(); GAME.phase = 'intro'; GAME.t = 0; return; } // 引き分けはもう一度
+    GAME.phase = 'over'; GAME.bossWin = r.winner === 0; showOver(true);
+    if (GAME.bossWin) bossReward();
+    return;
+  }
   if (GAME.mode === 'cpu') {
     if (r.winner === 0) { GAME.n++; sim = new A.Sim({ toWin: 1, kits: kitsFor('cpu'), dashRoll: rollFor('cpu') }); cpuReset(GAME.n); GAME.kats = katsFor('cpu'); clearFx(); GAME.phase = 'intro'; GAME.t = 0; return; }
     if (r.winner < 0) { resetRound(); GAME.phase = 'intro'; GAME.t = 0; return; } // 引き分けは同じ相手ともう一度
@@ -366,6 +387,13 @@ function afterFinish(){
   }
   if (r.matchOver) { GAME.phase = 'over'; showOver(true); return; }
   resetRound(); GAME.phase = 'intro'; GAME.t = 0;
+}
+function bossReward(){ // 倒したボスの羽をサーバーへ（羽の数はサーバーが決める）
+  const N = window.IssenNet; GAME.evGot = '羽を数えています…'; showOver(true);
+  if (!N || !N.sb || !N.user) { GAME.evGot = 'ログインしていないので羽は数えられません'; showOver(true); return; }
+  N.sb.rpc('event_boss', { p_ev: 'yata', p_tier: GAME.boss }).then(({ data, error }) => {
+    GAME.evGot = error ? N.jp(error) : `羽 +${data.got}` + (data.first ? '　初めて倒した' : '') + `　（いま ${data.feathers} 羽）`; showOver(true);
+  });
 }
 function onEvent(e){
   const wx = e.x / FP, wy = e.y / FP;
@@ -598,10 +626,15 @@ function drawFighter(p, fr){
   const hx = 0, hy = P.hip;
   const shx = hx + Math.sin(rad(P.lean)) * 44, shy = hy + Math.cos(rad(P.lean)) * 44;
   c.strokeStyle = INK; c.lineCap = 'round'; c.lineJoin = 'round';
+  // 衣装（イベントのボスの装束）: 後ろ・胴・頭の三枚に分けて重ねる
+  const cos = (GAME.cos || [])[p.i], CO = cos && window.IssenCostume;
+  const hd0 = rad(P.lean + P.head), cg = CO && { hx, hy, shx, shy, hcx: shx + Math.sin(hd0) * 15, hcy: shy + Math.cos(hd0) * 15, lean: rad(P.lean), fr, ink: INK };
+  if (CO) { c.save(); CO.draw(c, cos, 'back', cg); c.restore(); c.strokeStyle = INK; }
   // 脚
   c.lineWidth = 5.5; c.beginPath(); leg(c, hx, hy, P.fA[0], P.fA[1], 1); leg(c, hx, hy, P.fB[0], P.fB[1], 1); c.stroke();
   // 胴
   c.lineWidth = 7; c.beginPath(); c.moveTo(hx, hy); c.lineTo(shx, shy); c.stroke();
+  if (CO) { c.save(); CO.draw(c, cos, 'body', cg); c.restore(); }
   // 帯
   c.strokeStyle = col.main; c.lineWidth = 6; c.beginPath(); c.moveTo(hx - 6, hy + 4); c.lineTo(hx + 7, hy + 6); c.stroke();
   // 鞘
@@ -610,6 +643,7 @@ function drawFighter(p, fr){
   const hd = rad(P.lean + P.head);
   const hcx = shx + Math.sin(hd) * 15, hcy = shy + Math.cos(hd) * 15;
   c.fillStyle = INK; c.beginPath(); c.arc(hcx, hcy, 10.5, 0, Math.PI * 2); c.fill();
+  if (CO) { c.save(); CO.draw(c, cos, 'head', cg); c.restore(); }
   // 鉢巻の端
   c.strokeStyle = col.main; c.lineWidth = 3; c.beginPath(); c.moveTo(hcx - 8, hcy + 2);
   const flut = Math.sin(fr * 0.3) * 4;
@@ -1257,6 +1291,7 @@ function lastBout(){ return (GAME.mode === 'vs' || GAME.mode === 'online') && si
 function whoName(i){
   if (GAME.mode === 'train') return i ? '藍（木偶）' : '朱（あなた）';
   if (GAME.mode === 'cpu') return i ? '其の' + kn(GAME.n) : '朱（あなた）';
+  if (GAME.mode === 'boss') return i ? BOSS[GAME.boss].name : '朱（あなた）';
   if (GAME.mode === 'online' && ON) return COL[i].name + '　' + ON.names[i] + (i === ON.me ? '（あなた）' : '');
   return COL[i].name;
 }
@@ -1271,7 +1306,7 @@ function drawHud(){
     let nm = whoName(i);
     if (GAME.mode === 'vs' || GAME.mode === 'online') nm += '　' + '●'.repeat(sim.wins[i]) + '○'.repeat(Math.max(0, 2 - sim.wins[i]));
     cx.fillText(nm, right ? W - m : m, top + 12);
-    bar(x, top + 20, bw, 12, p.hp / A.HP_MAX, red ? '#f2e6d8' : INK, right);
+    bar(x, top + 20, bw, 12, p.hp / (p.hpMax || A.HP_MAX), red ? '#f2e6d8' : INK, right);
     bar(x, top + 36, bw * 0.8 + 0, 5, p.gd / A.GD_MAX, p.gd <= 2000 ? COL[0].main : '#3d5a6c', right);
     cx.font = `500 11px ${UIF}`; cx.fillStyle = red ? '#f2e6d8' : '#3b3d33';
     cx.fillText(`体力 ${Math.ceil(p.hp / 100)}　ガード ${Math.ceil(p.gd / 100)}` + (p.kit === 'ouka' ? `　桜華${p.tree ? '・' + A.TREE.name[p.tree.stage] + (p.tree.stage < 3 ? '　' + '●'.repeat(p.tree.n || 0) + '○'.repeat(Math.max(0, A.GROW.per - (p.tree.n || 0))) + (p.tree.stage === 2 ? '　強' + '◆'.repeat(p.tree.big || 0) + '◇'.repeat(Math.max(0, A.GROW.big - (p.tree.big || 0))) : '') : '') + (p.tree.u1 ? '' : '　花嵐◆') + (p.tree.u2 ? '' : '　天桜◆') : ''}` : p.kit === 'yata' ? '　八咫　横 ' + A.ECLN[p.ecl] + (p.ecl >= 1 ? ' ' + (p.ecl === 1 && p.fuku >= A.FUKU.max ? '満' : '●'.repeat(Math.floor(p.fuku * 5 / A.FUKU.max)) + '○'.repeat(5 - Math.floor(p.fuku * 5 / A.FUKU.max))) : '') + (p.ebuf > 0 ? '　強 ' + Math.ceil(p.ebuf / 60) + '秒' : '') + (p.haneUsed && !p.ground ? '' : '　羽跳◆') : ''), right ? W - m : m, top + 56);
@@ -1280,7 +1315,7 @@ function drawHud(){
   cx.textAlign = 'center'; cx.font = `30px ${DISPLAY}`; cx.fillStyle = red ? '#ffe2d4' : INK;
   cx.fillText(sim.sd ? '一太刀' : GAME.mode === 'train' ? '∞' : String(left), W / 2, top + 32);
   cx.font = `500 11px ${UIF}`;
-  const sub = sim.sd ? '残り ' + left + ' 秒' : GAME.mode === 'train' ? '稽古' : GAME.mode === 'cpu' ? '勝ち抜き　其の' + kn(GAME.n) : lastBout() ? '互いに後なし' : kn(sim.roundNo) + '本目';
+  const sub = sim.sd ? '残り ' + left + ' 秒' : GAME.mode === 'train' ? '稽古' : GAME.mode === 'cpu' ? '勝ち抜き　其の' + kn(GAME.n) : GAME.mode === 'boss' ? '八咫降臨　' + GAME.boss : lastBout() ? '互いに後なし' : kn(sim.roundNo) + '本目';
   cx.fillText(sub, W / 2, top + 50);
 }
 /* 一本の始め */
@@ -1290,7 +1325,7 @@ function drawIntro(){
   const t = GAME.t - GAME.zin, s = Math.min(W, H);
   cx.textAlign = 'center';
   cx.fillStyle = `rgba(10,10,8,${0.35 * clamp(1 - (t - 60) / 20, 0, 1)})`; cx.fillRect(0, 0, W, H);
-  const head = GAME.mode === 'cpu' ? '其の' + kn(GAME.n) : lastBout() ? '後なし' : kn(sim.roundNo) + '本目';
+  const head = GAME.mode === 'cpu' ? '其の' + kn(GAME.n) : GAME.mode === 'boss' ? BOSS[GAME.boss].name : lastBout() ? '後なし' : kn(sim.roundNo) + '本目';
   if (t < 52) { cx.globalAlpha = clamp(t / 10, 0, 1); cx.fillStyle = PALE; cx.font = `${Math.round(s * 0.13)}px ${DISPLAY}`; cx.fillText(head, W / 2, H * 0.45);
     if (GAME.mode === 'cpu' && GAME.best) { cx.font = `500 12px ${UIF}`; cx.fillText(`これまでの最高　${GAME.best}人抜き`, W / 2, H * 0.45 + s * 0.08); } }
   else { cx.globalAlpha = clamp(1 - (t - 70) / 10, 0, 1); cx.fillStyle = '#ffffff'; cx.font = `${Math.round(s * 0.17)}px ${DISPLAY}`; cx.fillText('始め', W / 2, H * 0.47); }
@@ -1368,7 +1403,7 @@ function drawFrames(){
 const STN = { fall: '無防備落下', idle: '待ち', walk: '歩き', dash: 'ダッシュ', crouch: 'しゃがみ', jsq: '踏み切り', air: '空中', land: '着地', guard: 'ガード', unguard: 'ガードを解く', bstun: 'ガード硬直', roll: '転がり', hit: 'のけぞり', tumble: '吹き飛び', down: 'ダウン', getup: '起き上がり', stun: '気絶', adodge: '空中回避', tech: '受け身', ko: '一本' };
 function drawPad(v){
   const pd = v.pad, me = v.me;
-  if (GAME.mode === 'cpu' && me !== 0) return;
+  if ((GAME.mode === 'cpu' || GAME.mode === 'boss') && me !== 0) return;
   const stunO = sim.p[1 - me].st === 'stun';
   if (pd.stick) {
     cx.strokeStyle = 'rgba(20,21,18,.35)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(pd.stick.ox, pd.stick.oy, 46, 0, Math.PI * 2); cx.stroke();
@@ -1579,11 +1614,12 @@ function showOver(on){
   const lines = GAME.log.filter(l => l.winner >= 0);
   let head, sub;
   if (GAME.mode === 'cpu') { head = GAME.n - 1 ? `${GAME.n - 1}人抜き` : '敗れる'; sub = `其の${kn(GAME.n)}に敗れる` + (GAME.n - 1 >= GAME.best && GAME.n > 1 ? '　最高記録' : `　最高 ${GAME.best}人抜き`); }
+  else if (GAME.mode === 'boss') { head = GAME.bossWin ? '討ち取った' : '敗れる'; sub = `八咫降臨　${GAME.boss}　${BOSS[GAME.boss].name}` + (GAME.evGot ? '　・　' + GAME.evGot : ''); }
   else if (GAME.mode === 'online' && ON) { const w = sim.wins[0] > sim.wins[1] ? 0 : 1; head = w === ON.me ? '勝ち' : '負け'; sub = `${ON.names[0]} ${sim.wins[0]} 対 ${sim.wins[1]} ${ON.names[1]}`; }
   else { const w = sim.wins[0] > sim.wins[1] ? 0 : 1; head = COL[w].name + 'の勝ち'; sub = `${sim.wins[0]} 対 ${sim.wins[1]}`; }
   if (GAME.coins) sub += `　・　得た銭 ${GAME.coins}`;
   $('ov_h').textContent = head; $('ov_s').textContent = sub;
-  $('ov_l').innerHTML = lines.map((l, k) => `<li><span class="w" style="color:${COL[l.winner].light}">${GAME.mode === 'cpu' ? (l.winner ? '相手' : 'あなた') : GAME.mode === 'online' && ON ? (l.winner === ON.me ? 'あなた' : ON.names[l.winner]) : COL[l.winner].name}</span><b style="color:${TIERC[l.tier] || PALE}">${l.name}</b><small>${l.tier === '分' ? '' : l.tier}</small></li>`).join('');
+  $('ov_l').innerHTML = lines.map((l, k) => `<li><span class="w" style="color:${COL[l.winner].light}">${GAME.mode === 'cpu' || GAME.mode === 'boss' ? (l.winner ? '相手' : 'あなた') : GAME.mode === 'online' && ON ? (l.winner === ON.me ? 'あなた' : ON.names[l.winner]) : COL[l.winner].name}</span><b style="color:${TIERC[l.tier] || PALE}">${l.name}</b><small>${l.tier === '分' ? '' : l.tier}</small></li>`).join('');
 }
 function setPause(on){ PAUSED = on; $('pausep').hidden = !on; }
 function setupMenu(){
@@ -1591,14 +1627,14 @@ function setupMenu(){
   $('mn_vs').onclick = () => startMode('vs');
   $('mn_train').onclick = () => startMode('train');
   $('ov_again').onclick = () => startMode(GAME.mode);
-  $('ov_menu').onclick = () => { if (GAME.mode === 'online' && ON) { ON.onExit(); return; } showOver(false); showMenu(true); };
+  $('ov_menu').onclick = () => { if (GAME.mode === 'online' && ON) { ON.onExit(); return; } if (GAME.mode === 'boss') { location.href = 'event.html'; return; } showOver(false); showMenu(true); };
   $('a_pause').onclick = () => { if (GAME.mode === 'online' && ON) { // ネット対戦は止められない。二度押しで退出
       const b = $('a_pause'); if (b.dataset.armed) { ON.onExit('leave'); return; }
       b.dataset.armed = '1'; b.textContent = 'もう一度押すと退出（記録しない）'; setTimeout(() => { b.dataset.armed = ''; b.textContent = '退出'; }, 2500); return; }
     setPause(true); };
   $('ps_resume').onclick = () => setPause(false);
   $('ps_retry').onclick = () => { setPause(false); startMode(GAME.mode); };
-  $('ps_menu').onclick = () => { setPause(false); showMenu(true); };
+  $('ps_menu').onclick = () => { setPause(false); if (GAME.mode === 'boss') { location.href = 'event.html'; return; } showMenu(true); };
   $('a_menu').onclick = () => showMenu(true);
   $('mn_help').onclick = () => { $('help').hidden = false; };
   $('mn_btns').onclick = () => startEdit(); $('a_btns').onclick = () => startEdit(); $('ps_btns').onclick = () => startEdit();
@@ -1796,7 +1832,10 @@ function setupTune(){
 }
 
 resize(); setupBar(); setupMenu(); setupTune();
-{ const m = (location.search.match(/[?&]m=(\w+)/) || [])[1]; if (m === 'train' || m === 'cpu' || m === 'vs') startMode(m); else if (!/[?&]match=/.test(location.search)) showMenu(true); }
+setTimeout(() => { const N = window.IssenNet; if (!N || !N.configured || !N.configured()) return; // 自分の衣装をサーバーから
+  N.init().then(() => { if (!N.user || !N.sb) return; N.sb.rpc('costumes_of', { p_ids: [N.user.id] }).then(({ data, error }) => { if (error || !data) return;
+    MYCOS = data[N.user.id] || null; try { localStorage.setItem('issen-costume', MYCOS || ''); } catch (e) {} if (GAME.cos) GAME.cos[0] = MYCOS; }); }); }, 0);
+{ const m = (location.search.match(/[?&]m=(\w+)/) || [])[1]; if (m === 'train' || m === 'cpu' || m === 'vs' || m === 'boss') startMode(m); else if (!/[?&]match=/.test(location.search)) showMenu(true); }
 
 const DBG = { pause: false };
 window.__action = { onlineStart, onlineEnd, get ON(){ return ON; },

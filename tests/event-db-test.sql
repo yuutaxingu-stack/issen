@@ -1,0 +1,73 @@
+-- event.sql を手元の PostgreSQL で確かめる（tests/event-db-test.sh から実行）
+\set ON_ERROR_STOP 1
+insert into auth.users values
+  ('11111111-1111-1111-1111-111111111111', '{"login":"aaa","name":"甲"}'),
+  ('99999999-9999-9999-9999-999999999999', '{"login":"kami","name":"神様"}');
+insert into public.god_accounts (id) values ('99999999-9999-9999-9999-999999999999');
+create function pg_temp.as_(u text) returns void language sql as $$ select set_config('request.jwt.claim.sub', u, false) $$;
+create function pg_temp.expect_err(q text, pat text) returns text language plpgsql as $$
+begin execute q; raise exception 'NG 断られるはずが通った: %', q;
+exception when others then
+  if sqlerrm like 'NG %' then raise; end if;
+  if sqlerrm !~ pat then raise exception 'NG 違う理由で断られた: % / %', q, sqlerrm; end if;
+  return 'OK 断られた: ' || sqlerrm;
+end $$;
+create function pg_temp.ok(c boolean, m text) returns text language plpgsql as $$ begin if not c then raise exception 'NG %', m; end if; return 'OK ' || m; end $$;
+
+\echo '--- 公開前: ふつうの人には見えず、何もできない'
+select pg_temp.as_('11111111-1111-1111-1111-111111111111');
+select pg_temp.ok((public.event_state('yata') ->> 'visible')::boolean = false, '公開前は見えない');
+select pg_temp.expect_err($$select public.event_mini('yata', 50)$$, 'まだ開かれて');
+select pg_temp.expect_err($$select public.event_boss('yata', '並')$$, 'まだ開かれて');
+select pg_temp.expect_err($$select public.event_buy('yata', 'coins')$$, 'まだ開かれて');
+select pg_temp.expect_err($$select public.god_event_set('yata', true)$$, '神様だけ');
+select pg_temp.ok((public.event_win('yata') ->> 'got')::int = 0, 'ふだんの勝ちでも羽は出ない');
+
+\echo '--- 神様は公開前でも遊べる'
+select pg_temp.as_('99999999-9999-9999-9999-999999999999');
+select pg_temp.ok((public.event_state('yata') ->> 'visible')::boolean, '神様には見える');
+select pg_temp.ok((public.event_mini('yata', 0) ->> 'got')::int = 3, 'ミニゲーム 0点で3羽');
+select pg_temp.ok((public.event_mini('yata', 900) ->> 'got')::int = 15, 'ミニゲーム 上限15羽');
+select pg_temp.ok((public.event_boss('yata', '絶') ->> 'got')::int = 150, '神様は順番を飛ばして絶に挑める');
+select pg_temp.ok((public.event_boss('yata', '絶') ->> 'got')::int = 75, '2回目は半分');
+select pg_temp.expect_err($$select public.event_buy('yata', 'c_yata')$$, '羽が足りません');
+select public.god_event_feathers('yata', 1000);
+select pg_temp.ok((public.event_buy('yata', 'c_yata') -> 'state' ->> 'feathers')::int = 18 + 225 + 1000 - 800, '神様も羽を払って衣装を替える');
+select pg_temp.expect_err($$select public.event_buy('yata', 'c_yata')$$, 'もう替えられません');
+select public.set_costume('yata_kan');
+select pg_temp.ok((select wear from public.costume_own where id = '99999999-9999-9999-9999-999999999999') = 'yata_kan', '神様は全部の衣装を着られる');
+select pg_temp.expect_err($$select public.event_buy('yata', 'katana')$$, '準備中');
+
+\echo '--- 公開する'
+select public.god_event_set('yata', true, now() - interval '1 hour', now() + interval '7 days');
+select pg_temp.as_('11111111-1111-1111-1111-111111111111');
+select pg_temp.ok((public.event_state('yata') ->> 'visible')::boolean, '公開後は見える');
+select pg_temp.expect_err($$select public.event_boss('yata', '上')$$, '前のボス');
+select pg_temp.ok((public.event_boss('yata', '並') ->> 'got')::int = 10, '並を倒して10羽');
+select pg_temp.expect_err($$select public.event_boss('yata', '上')$$, '時間をおいて');
+update public.event_wallet set boss_at = null;
+select pg_temp.ok((public.event_boss('yata', '上') ->> 'got')::int = 20, '上に挑めるようになった');
+select pg_temp.ok((public.event_mini('yata', 200) ->> 'got')::int = 7, 'ミニゲーム 200点で7羽');
+select pg_temp.expect_err($$select public.event_mini('yata', 40)$$, '時間をおいて');
+update public.event_wallet set mini_at = null, mini_n = 10, mini_date = (now() at time zone 'Asia/Tokyo')::date where id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.ok((public.event_mini('yata', 99) ->> 'got')::int = 0, '1日10回を超えると羽なし');
+select pg_temp.ok((public.event_win('yata') ->> 'got')::int = 1, 'ふだんの勝ちで1羽');
+select pg_temp.ok((public.event_state('yata') ->> 'feathers')::int = 38, '羽は 10+20+7+1 = 38');
+select pg_temp.expect_err($$select public.event_buy('yata', 'c_tengu')$$, '羽が足りません');
+select pg_temp.expect_err($$select public.set_costume('jingasa')$$, '持っていません');
+update public.event_wallet set feathers = 400 where id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.ok((public.event_buy('yata', 'c_jingasa') -> 'state' ->> 'feathers')::int = 350, '陣笠を50羽で替えた');
+select public.set_costume('jingasa');
+select pg_temp.ok(public.costumes_of(array['11111111-1111-1111-1111-111111111111'::uuid]) ->> '11111111-1111-1111-1111-111111111111' = 'jingasa', '着ている衣装が相手から見える');
+select public.event_buy('yata', 't_karasu');
+select pg_temp.ok((select 'ev_karasu' = any(titles) from public.profile_ext where id = '11111111-1111-1111-1111-111111111111'), '二つ名が入った');
+select public.event_buy('yata', 'coins'); select public.event_buy('yata', 'steel');
+select pg_temp.ok((select coins = 100 and steel = 20 from public.saves where id = '11111111-1111-1111-1111-111111111111'), '銭と玉鋼が入った');
+select pg_temp.ok((public.event_state('yata') ->> 'feathers')::int = 130, '羽は 350-200-10-10 = 130');
+
+\echo '--- 終わったら、残りの羽は銭に替わる'
+update public.events set ends_at = now() - interval '1 minute';
+select pg_temp.ok((public.event_state('yata') ->> 'paid')::int = 1300, '130羽 → 1300銭');
+select pg_temp.ok((select coins from public.saves where id = '11111111-1111-1111-1111-111111111111') = 1400, '銭が増えた');
+select pg_temp.ok((public.event_state('yata') ->> 'paid')::int = 0, '二度は替わらない');
+select pg_temp.expect_err($$select public.event_mini('yata', 10)$$, '終わりました');

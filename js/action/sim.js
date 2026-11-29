@@ -155,6 +155,7 @@ Sim.prototype.resetRound = function(){
   this.p = [newPlayer(0), newPlayer(1)];
   if (this.opts.kits) this.p.forEach((p, i) => { p.kit = this.opts.kits[i] || 'common'; });
   if (this.opts.dashRoll) this.p.forEach((p, i) => { p.dashRoll = !!this.opts.dashRoll[i]; });
+  if (this.opts.hp) this.p.forEach((p, i) => { const m = this.opts.hp[i]; if (m) { p.hpMax = Math.round(HP_MAX * m); p.hp = p.hpMax; } }); // イベントのボスは体力が多い
   this.frame = 0; this.hitstop = 0; this.sd = false; this.sdStart = 0;
   this.over = false; this.result = null; this.ev = []; this.pj = []; this.lock = null;
   this.roundNo++;
@@ -731,7 +732,7 @@ Sim.prototype.applyHit = function(a, d, m, s, pj){
   if (m.grab) { d.gd = Math.max(1, d.gd - gdBase); }
   a.comboDmg += dmg;
   this.grow(a, m, pj);
-  const kbs = 100 + Math.floor((HP_MAX - d.hp) / 200);
+  const kbs = 100 + Math.floor(Math.max(0, (d.hpMax || HP_MAX) - d.hp) / 200);
   if (s.dst === 'stun' && !m.iai) { // 気絶中の普通の斬りは気絶のまま。居合は気絶を断ち切って吹き飛ばす（ガードを一度割るごとに居合は一度）
     d.vx = dir * Math.floor(m.kb[0] * kbs / 200);
     ev.push({ t: 'hit', p: d.i, by: a.i, x: hx, y: hy, mv: m.id, dmg, combo: a.combo, adv: null, stun: true });

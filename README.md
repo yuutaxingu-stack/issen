@@ -220,3 +220,6 @@ node tests/e2e-disconnect.js <名前> # 対戦中の切断
 - サーバー: `supabase/event.sql`。公開前（`events.open = false`）は神様だけ。公開・期間は `god_event_set('yata', true, 始め, 終わり)`。
   品・ボス・羽の量は表（event_items / event_bosses / events）を書き換えて再実行。終わると残りの羽は1羽10銭（events.feather_coin）。
 - テスト: `sh tests/event-db-test.sh`
+- 衣装屋（2026-11-29）: `costume.html`（`js/costume-ui.js`, `css/costume.css`）。一覧・値段は `supabase/costume.sql`（銭か玉鋼で買う、イベントの衣装は「限定」）。
+  公開前（costume_config.open = false）は神様だけ。公開は `god_costume_open(true)`。旧・一閃（game.js の drawBody）と新・一閃に着せる。ネット対戦は相手の衣装を `costumes_of` で読む。
+  衣装を足すとき: js/costume.js の LIST と DRAW に絵、costume.sql の一覧に値段を足して再実行。テスト: `sh tests/costume-db-test.sh`

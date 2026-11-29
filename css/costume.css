@@ -1,0 +1,27 @@
+/* 一閃 衣装屋（event.css の上に重ねる） */
+body.cos{background:radial-gradient(ellipse at 50% 18%,#2a2630 0%,#141217 55%,#0c0b0e 100%) fixed #0c0b0e}
+.cos .purse b{font-size:19px;margin-left:6px}
+.stage{display:grid;grid-template-columns:minmax(0,200px) 1fr;gap:16px;align-items:center;padding:16px 0 10px}
+#c_big{width:100%;max-width:200px;height:auto;aspect-ratio:360/400;border-bottom:1px solid rgba(239,232,214,.18)}
+.sinfo{display:flex;flex-direction:column;gap:6px;min-width:0}
+.sinfo h1{margin:0;font:400 clamp(30px,8vw,44px)/1 var(--display);letter-spacing:.3em}
+.sname{margin:6px 0 0;font:400 22px var(--display);letter-spacing:.08em}
+.snote{margin:0;color:var(--dim);font-size:12.5px}
+.sact{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.sact button{padding:8px 14px;border-radius:3px;border:1px solid rgba(239,232,214,.4);background:rgba(239,232,214,.05);font-size:13.5px}
+.sact button.pri{border-color:var(--shu);background:var(--shu);color:#fff}
+.sact button:disabled{opacity:.4;cursor:default}
+.sact .lim{color:#e8dcc0;font-size:12.5px}
+.ctabs{display:flex;gap:6px;overflow-x:auto;padding:6px 0 10px}
+.ctabs button{flex:0 0 auto;padding:4px 14px;border-radius:20px;border:1px solid rgba(239,232,214,.25);background:rgba(12,11,14,.5);font:400 15px var(--display);letter-spacing:.1em}
+.ctabs button.on{border-color:#fffdf6;background:rgba(239,232,214,.12)}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.cgrid button{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px 8px;border:1px solid rgba(239,232,214,.14);border-radius:4px;background:rgba(239,232,214,.03);font-size:12px;min-width:0}
+.cgrid button canvas{width:72px;height:90px}
+.cgrid button b{font-weight:700;font-size:12.5px}
+.cgrid button small{color:var(--dim);font-size:10.5px}
+.cgrid button.sel{border-color:#fffdf6;background:rgba(239,232,214,.1)}
+.cgrid button.wear::after{content:"着";position:absolute;top:4px;right:5px;font:400 12px var(--display);color:#fff;background:var(--shu);border-radius:2px;padding:0 4px}
+.cgrid button.not canvas{opacity:.5}
+.cgrid .tg{position:absolute;top:4px;left:4px;margin:0}
+@media (max-width:420px){.stage{grid-template-columns:130px 1fr}.cgrid{grid-template-columns:repeat(3,1fr)}}

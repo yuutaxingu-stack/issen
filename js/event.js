@@ -73,7 +73,7 @@ function render(){
   }).join('');
   const owned = S.costumes.owned || [], wear = S.costumes.wear;
   $('e_wear').innerHTML = `<button type="button" data-wear="" class="${!wear ? 'on' : ''}"><canvas class="fig" data-cos="" width="90" height="112"></canvas><span>着ない</span></button>` +
-    S.costumes.list.map(c => { const has = owned.includes(c.id);
+    S.costumes.list.filter(c => S.bosses.some(b => b.costume === c.id)).map(c => { const has = owned.includes(c.id);
       return `<button type="button" data-wear="${esc(c.id)}" class="${wear === c.id ? 'on' : ''}" ${has ? '' : 'disabled'}><canvas class="fig" data-cos="${esc(c.id)}" width="90" height="112"></canvas><span>${esc(c.name)}</span>${has ? '' : '<small>まだ</small>'}</button>`; }).join('');
   // ミニゲーム
   $('e_mstat').textContent = `今日あと ${S.mini_left} 回　羽がもらえる（1回 ${S.ev.mini_min}〜${S.ev.mini_max}羽）　最高 ${S.mini_best} 点`;

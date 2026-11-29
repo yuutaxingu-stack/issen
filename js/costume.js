@@ -7,6 +7,26 @@
 (function(root){
 'use strict';
 const LIST = {
+  // 恒常の衣装（衣装屋で銭か玉鋼で買う）
+  hachi_ai:   { name: '藍の鉢巻',   tier: '並' },
+  hachi_shiro:{ name: '白の鉢巻',   tier: '並' },
+  hachi_kin:  { name: '金の鉢巻',   tier: '並' },
+  hokkamuri:  { name: '頬かむり',   tier: '並' },
+  sugegasa:   { name: '菅笠',       tier: '並' },
+  ajirogasa:  { name: '網代笠',     tier: '上' },
+  amigasa:    { name: '深編笠',     tier: '上' },
+  tasuki:     { name: '白の襷',     tier: '上' },
+  ai_haori:   { name: '藍の羽織',   tier: '上' },
+  hachigane:  { name: '鉢金',       tier: '上' },
+  jinbaori:   { name: '陣羽織',     tier: '極' },
+  kitsune:    { name: '狐の面',     tier: '極' },
+  kabuto:     { name: '兜',         tier: '極' },
+  tengu_aka:  { name: '天狗の面',   tier: '極' },
+  oni:        { name: '鬼の面',     tier: '幻' },
+  hagoromo:   { name: '月の羽衣',   tier: '幻' },
+  raijin:     { name: '雷神',       tier: '幻' },
+  ryu_haori:  { name: '龍の羽織',   tier: '幻' },
+  // イベント「八咫降臨」の限定（ボスの装束）
   jingasa:   { name: '烏の陣笠',   tier: '並' },
   k_tengu:   { name: '烏天狗',     tier: '上' },
   yamabushi: { name: '黒羽の山伏', tier: '極' },
@@ -47,7 +67,114 @@ function robe(c, g, top, bot, w0, w1, col, trim){ // 胴に沿う羽織（肩か
 function pompom(c, x, y, r, col){ c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
 function along(g, t){ return [g.hx + (g.shx - g.hx) * t, g.hy + (g.shy - g.hy) * t]; }
 
+function headFrame(c, g){ c.save(); c.translate(g.hcx, g.hcy); c.rotate(-g.lean * 0.6); }
+function band(c, g, col, tail){ // 額に巻く帯と、後ろへなびく端
+  headFrame(c, g); c.strokeStyle = col; c.lineCap = 'round'; c.lineWidth = 3.4;
+  c.beginPath(); c.moveTo(-10, 3); c.lineTo(10.5, 5); c.stroke();
+  if (tail) { const fl = Math.sin(g.fr * 0.3) * 4; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-9, 3); c.quadraticCurveTo(-21, 6 + fl, -32, fl * 1.3); c.moveTo(-9, 3); c.quadraticCurveTo(-19, -1 - fl, -27, -6 - fl); c.stroke(); }
+  c.restore();
+}
+function mask(c, g, col, rim){ headFrame(c, g); c.fillStyle = col; c.beginPath(); c.ellipse(3.5, 0, 8.5, 10.5, 0, 0, Math.PI * 2); c.fill(); if (rim) { c.strokeStyle = rim; c.lineWidth = 0.8; c.stroke(); } return c; } // 呼んだ側で restore
 const DRAW = {
+  hachi_ai(c, L, g){ if (L === 'head') band(c, g, '#2c4f96', true); },
+  hachi_shiro(c, L, g){ if (L === 'head') band(c, g, '#f4f1ea', true); },
+  hachi_kin(c, L, g){ if (L === 'head') { band(c, g, GOLD, true); headFrame(c, g); c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(9, 4.6, 1.4, 0, Math.PI * 2); c.fill(); c.restore(); } },
+  hokkamuri(c, L, g){ // 豆絞りの手ぬぐいを頭にかぶり、鼻の下で結ぶ
+    if (L !== 'head') return; headFrame(c, g);
+    c.fillStyle = '#e9e4d8'; c.beginPath(); c.arc(0, 0, 12, -0.35, Math.PI + 0.5); c.lineTo(-6, -10); c.quadraticCurveTo(2, -4, 9, -5); c.closePath(); c.fill();
+    c.fillStyle = '#2c4f96'; for (const [x, y] of [[-6, 6], [0, 9], [6, 6], [-9, 0], [-3, 3], [3, 3]]) { c.beginPath(); c.arc(x, y, 1.1, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = '#e9e4d8'; c.beginPath(); c.ellipse(11, -5, 3, 1.8, 0.5, 0, Math.PI * 2); c.ellipse(11, -5, 3, 1.8, -0.6, 0, Math.PI * 2); c.fill();
+    c.restore();
+  },
+  sugegasa(c, L, g){ // 菅笠: 浅く広い円錐
+    if (L !== 'head') return; headFrame(c, g);
+    c.fillStyle = '#c8a96a'; c.beginPath(); c.moveTo(-25, 6); c.lineTo(0, 17); c.lineTo(25, 6); c.quadraticCurveTo(0, 9, -25, 6); c.fill();
+    c.strokeStyle = 'rgba(80,60,30,.55)'; c.lineWidth = 0.7; c.beginPath(); for (let k = -3; k <= 3; k++) { c.moveTo(0, 17); c.lineTo(k * 7.5, 7.2); } c.stroke();
+    c.strokeStyle = '#7a5a2e'; c.lineWidth = 1; c.beginPath(); c.moveTo(-4, 7); c.lineTo(-2, -9); c.moveTo(4, 7); c.lineTo(2, -9); c.stroke();
+    c.restore();
+  },
+  ajirogasa(c, L, g){ // 網代笠: 丸い頂の大きな笠
+    if (L !== 'head') return; headFrame(c, g);
+    c.fillStyle = '#a9824d'; c.beginPath(); c.moveTo(-23, 5); c.bezierCurveTo(-20, 22, 20, 22, 23, 5); c.quadraticCurveTo(0, 9, -23, 5); c.fill();
+    c.save(); c.clip(); c.strokeStyle = 'rgba(60,40,18,.45)'; c.lineWidth = 0.8; c.beginPath();
+    for (let k = -30; k < 30; k += 4) { c.moveTo(k, 4); c.lineTo(k + 16, 22); c.moveTo(k + 16, 4); c.lineTo(k, 22); } c.stroke(); c.restore();
+    c.restore();
+  },
+  amigasa(c, L, g){ // 深編笠: 顔まで覆う籠
+    if (L !== 'head') return; headFrame(c, g);
+    c.fillStyle = '#9c7c48'; c.beginPath(); c.ellipse(0.5, 2, 13.5, 16, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(50,34,14,.55)'; c.lineWidth = 0.8; c.beginPath(); for (let y = -12; y <= 16; y += 3.2) { const w = Math.sqrt(Math.max(0, 1 - ((y - 2) / 16) ** 2)) * 13.5; c.moveTo(0.5 - w, y); c.lineTo(0.5 + w, y); } c.stroke();
+    c.fillStyle = 'rgba(20,16,10,.55)'; c.fillRect(4, -3, 8, 2.4);
+    c.restore();
+  },
+  tasuki(c, L, g){ // 白の襷: 胴に十字
+    if (L !== 'body') return; const [x1, y1] = along(g, 0.95), [x0, y0] = along(g, 0.12);
+    c.strokeStyle = WHITE; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x1 - 7, y1); c.lineTo(x0 + 7, y0); c.moveTo(x1 + 7, y1); c.lineTo(x0 - 7, y0); c.stroke();
+    c.fillStyle = WHITE; c.beginPath(); c.moveTo(x1 - 7, y1); c.quadraticCurveTo(x1 - 22, y1 + 4 + Math.sin(g.fr * 0.25) * 3, x1 - 26, y1 - 6); c.lineTo(x1 - 6, y1 - 3); c.fill();
+  },
+  ai_haori(c, L, g){ if (L === 'body') robe(c, g, 1.04, -0.35, 10, 15, '#24365e', 'rgba(239,232,214,.8)'); },
+  hachigane(c, L, g){ // 鉢金: 鉄の板のついた鉢巻
+    if (L !== 'head') return; band(c, g, '#3a3530', true); headFrame(c, g);
+    c.fillStyle = '#b9bec7'; c.strokeStyle = '#59606b'; c.lineWidth = 0.7; c.beginPath(); c.rect(2, 1.5, 8.5, 6); c.fill(); c.stroke();
+    c.fillStyle = '#59606b'; c.beginPath(); c.arc(4, 4.5, 0.8, 0, 7); c.arc(8.5, 4.5, 0.8, 0, 7); c.fill(); c.restore();
+  },
+  jinbaori(c, L, g){ // 陣羽織: 緋に金の縁、背に家紋
+    if (L === 'body') { robe(c, g, 1.04, -0.32, 11, 15, '#8e2320', GOLD);
+      const [x, y] = along(g, 0.62); c.strokeStyle = GOLD; c.lineWidth = 1.2; c.beginPath(); c.arc(x - 6, y, 4.2, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.moveTo(x - 6, y - 4.2); c.lineTo(x - 6, y + 4.2); c.moveTo(x - 10.2, y); c.lineTo(x - 1.8, y); c.stroke(); }
+  },
+  kitsune(c, L, g){ // 狐の面
+    if (L !== 'head') return; mask(c, g, '#f6f2ea');
+    c.fillStyle = '#f6f2ea'; c.beginPath(); c.moveTo(-3, 8); c.lineTo(0, 17); c.lineTo(4, 8.5); c.moveTo(4, 9); c.lineTo(9, 15.5); c.lineTo(10, 6); c.fill();
+    c.beginPath(); c.moveTo(9, 2); c.lineTo(17, -3); c.lineTo(9, -6); c.fill();
+    c.strokeStyle = SHU; c.lineWidth = 1.3; c.beginPath(); c.moveTo(3, 4); c.quadraticCurveTo(7, 6, 11, 3); c.moveTo(-1, 13); c.lineTo(0.5, 9.5); c.moveTo(7, 12.5); c.lineTo(8, 8.5); c.stroke();
+    c.fillStyle = SHU; c.beginPath(); c.arc(16.5, -3, 1.1, 0, 7); c.fill(); c.restore();
+  },
+  kabuto(c, L, g){ // 兜: 黒い鉢・後ろの錣・金の鍬形
+    if (L !== 'head') return; headFrame(c, g);
+    c.fillStyle = '#1d1b1f'; c.beginPath(); c.arc(0, 1, 12.5, 0, Math.PI); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-12, 1); c.lineTo(-17, -9); c.lineTo(-6, -6); c.lineTo(-2, 1); c.fill();
+    c.strokeStyle = 'rgba(200,190,170,.5)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-13, -2); c.lineTo(-5, -2); c.moveTo(-15, -5.5); c.lineTo(-5, -4); c.stroke();
+    c.strokeStyle = GOLD; c.lineWidth = 2; c.beginPath(); c.moveTo(8, 6); c.quadraticCurveTo(10, 18, 4, 26); c.moveTo(8, 6); c.quadraticCurveTo(16, 16, 15, 25); c.stroke();
+    c.fillStyle = GOLD; c.beginPath(); c.arc(8.5, 6, 2, 0, 7); c.fill(); c.restore();
+  },
+  tengu_aka(c, L, g){ // 天狗の面: 赤い顔と長い鼻
+    if (L !== 'head') return; mask(c, g, '#b3261e');
+    c.strokeStyle = '#b3261e'; c.lineCap = 'round'; c.lineWidth = 4; c.beginPath(); c.moveTo(9, 1); c.lineTo(23, 3); c.stroke();
+    c.strokeStyle = WHITE; c.lineWidth = 1.6; c.beginPath(); c.moveTo(3, 6); c.lineTo(10, 5); c.stroke();
+    c.fillStyle = '#111'; c.beginPath(); c.arc(7, 3, 1.1, 0, 7); c.fill(); c.restore();
+  },
+  oni(c, L, g){ // 鬼の面と赤い羽織
+    if (L === 'body') robe(c, g, 1.04, -0.35, 10, 16, '#6e1212', GOLD);
+    if (L === 'head') { mask(c, g, '#a51d1d', '#2a0606');
+      c.fillStyle = '#efe4c4'; c.beginPath(); c.moveTo(-3, 8); c.quadraticCurveTo(-6, 16, -10, 19); c.quadraticCurveTo(-3, 15, 1, 9); c.moveTo(5, 9); c.quadraticCurveTo(7, 17, 4, 21); c.quadraticCurveTo(10, 16, 9, 8); c.fill();
+      c.beginPath(); c.moveTo(6, -5); c.lineTo(7, -9); c.lineTo(8, -5); c.moveTo(10, -5); c.lineTo(11, -9); c.lineTo(12, -4.5); c.fill();
+      c.fillStyle = GOLD; c.beginPath(); c.ellipse(7.5, 3, 2, 1.2, -0.2, 0, 7); c.fill(); c.restore(); }
+  },
+  hagoromo(c, L, g){ // 月を背負う羽衣
+    if (L === 'back') { const [x, y] = along(g, 0.9), R = 22;
+      const gr = c.createRadialGradient(x - 6, y + 6, 4, x - 6, y + 6, R * 1.8); gr.addColorStop(0, 'rgba(255,246,210,.55)'); gr.addColorStop(1, 'rgba(255,246,210,0)');
+      c.fillStyle = gr; c.beginPath(); c.arc(x - 6, y + 6, R * 1.8, 0, 7); c.fill();
+      c.fillStyle = '#f3e6b4'; c.beginPath(); c.arc(x - 6, y + 6, R, 0, 7); c.fill();
+      c.fillStyle = 'rgba(14,13,16,.92)'; c.beginPath(); c.arc(x + 2, y + 10, R * 0.9, 0, 7); c.fill(); }
+    if (L === 'body') { const w = Math.sin(g.fr * 0.06) * 6, [x1, y1] = along(g, 0.95), [x0, y0] = along(g, 0.1);
+      c.strokeStyle = 'rgba(226,214,255,.75)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x1 - 8, y1);
+      c.bezierCurveTo(x1 - 34, y1 + 14 + w, x0 - 40, y0 - 10 - w, x0 - 18, y0 - 30); c.moveTo(x1 + 6, y1 - 2); c.bezierCurveTo(x1 + 18, y1 - 20, x0 + 22, y0 + 8 + w, x0 + 10, y0 - 24); c.stroke(); }
+  },
+  raijin(c, L, g){ // 雷神: 背に太鼓の輪、頭に角
+    if (L === 'back') { const [x, y] = along(g, 0.95), R = 30; c.strokeStyle = '#7a1f16'; c.lineWidth = 2.2; c.beginPath(); c.arc(x - 6, y + 4, R, Math.PI * 0.05, Math.PI * 1.95); c.stroke();
+      for (let k = 0; k < 8; k++) { const a = Math.PI * (0.12 + k * 0.25) + Math.sin(g.fr * 0.05) * 0.04, px = x - 6 + Math.cos(a) * R, py = y + 4 + Math.sin(a) * R;
+        c.fillStyle = '#b3261e'; c.beginPath(); c.arc(px, py, 5, 0, 7); c.fill(); c.fillStyle = GOLD; c.beginPath(); c.arc(px, py, 1.8, 0, 7); c.fill(); } }
+    if (L === 'body') { const [x1, y1] = along(g, 0.9), [x0, y0] = along(g, 0.15); c.strokeStyle = '#e8c35a'; c.lineWidth = 3; c.beginPath(); c.moveTo(x1 - 6, y1); c.lineTo(x0 + 6, y0); c.stroke();
+      c.strokeStyle = '#141210'; c.lineWidth = 1; c.beginPath(); for (let t = 0.2; t < 0.9; t += 0.18) { const [a, b] = along(g, t); c.moveTo(a - 3, b + 2); c.lineTo(a + 3, b - 1); } c.stroke(); }
+    if (L === 'head') { headFrame(c, g); c.fillStyle = '#efe4c4'; c.beginPath(); c.moveTo(-4, 9); c.quadraticCurveTo(-6, 16, -2, 20); c.lineTo(0, 9.5); c.moveTo(3, 10); c.quadraticCurveTo(4, 17, 9, 20); c.lineTo(6, 9); c.fill(); c.restore(); }
+  },
+  ryu_haori(c, L, g){ // 龍の羽織: 深い青緑に金の鱗
+    if (L === 'body') { robe(c, g, 1.04, -0.38, 10, 16, '#123838', GOLD);
+      c.strokeStyle = 'rgba(201,165,74,.75)'; c.lineWidth = 0.9; c.beginPath();
+      for (let t = -0.25; t < 0.95; t += 0.14) for (let w = -6; w <= 6; w += 6) { const [a, b] = along(g, t); c.moveTo(a + w - 3, b); c.arc(a + w, b, 3, Math.PI, 0, true); } c.stroke(); }
+    if (L === 'back') { const [x, y] = along(g, 0.9); c.strokeStyle = GOLD; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x - 4, y); c.quadraticCurveTo(x - 24, y + 16 + Math.sin(g.fr * 0.08) * 4, x - 40, y + 4); c.moveTo(x - 4, y - 3); c.quadraticCurveTo(x - 22, y - 2, x - 34, y - 14 - Math.sin(g.fr * 0.08) * 4); c.stroke(); }
+  },
   jingasa(c, L, g){ // 並: 黒い陣笠と朱の紐
     if (L !== 'head') return;
     c.save(); c.translate(g.hcx, g.hcy); c.rotate(-g.lean * 0.6);
@@ -124,5 +251,13 @@ function figure(c, x, y, s, id, fr, ink){
   c.restore();
 }
 
-root.IssenCostume = { LIST, draw, figure };
+/* 着ている衣装をサーバーから（ネット対戦の相手にも着せる）。ids の順に [衣装id|null] を返す */
+const CACHE = {};
+function load(ids){
+  const N = root.IssenNet; ids = (ids || []).filter(Boolean);
+  if (!N || !N.sb || !N.user || !ids.length) return Promise.resolve(ids.map(id => CACHE[id] || null));
+  return N.sb.rpc('costumes_of', { p_ids: ids }).then(({ data, error }) => { if (!error && data) ids.forEach(id => { CACHE[id] = data[id] || null; }); return ids.map(id => CACHE[id] || null); }, () => ids.map(id => CACHE[id] || null));
+}
+function mine(){ try { return localStorage.getItem('issen-costume') || null; } catch (e) { return null; } }
+root.IssenCostume = { LIST, draw, figure, load, mine, CACHE };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -112,7 +112,7 @@ insert into public.costume_catalog (id, name, tier, note, ord) values
   ('yamabushi', '黒羽の山伏', '極', '八咫降臨　極のボス「黒羽の山伏」の装束', 3),
   ('yogarasu',  '夜烏',       '幻', '八咫降臨　幻のボス「夜烏」の装束', 4),
   ('yata_kan',  '日輪の冠',   '絶', '八咫降臨　絶のボス「八咫」の装束', 5)
-on conflict (id) do update set name = excluded.name, tier = excluded.tier, note = excluded.note, ord = excluded.ord;
+on conflict (id) do nothing;   -- 一覧と値段は costume.sql が最新にする
 
 insert into public.event_bosses (event, tier, name, costume, first_f, again_f, ord) values
   ('yata', '並', '烏の雑兵',   'jingasa',   10,  5, 1),

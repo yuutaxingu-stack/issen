@@ -310,6 +310,10 @@ function loadGuestArm(){ ARM={owned:{mumei:1},equip:['mumei','mumei'],rec:{},rec
 loadGuestArm();
 function saveArm(){ if(ACCT) return; try{ localStorage.setItem('issen-armory-v1',JSON.stringify(ARM)); }catch(e){} }
 let CPUKAT='mumei';
+/* 衣装（js/costume.js）: 自分の分は端末に覚えた値、ネット対戦は二人ともサーバーから */
+let COSC={v:null,t:-1e9};
+function cosOf(i){ if(!window.IssenCostume) return null; if(G.mode==='online') return (NET.cos||[])[i]||null; if(i!==0) return null;
+  const n=performance.now(); if(n-COSC.t>3000){ COSC={v:IssenCostume.mine(),t:n}; } return COSC.v; }
 function katOf(i){ if(G.mode==='online') return KMAP[i===NET.me?(NET.watch?NET.myKat:(ARM.equip[0]||'mumei')):NET.oppKat]||KMAP.mumei;
   return KMAP[(G.mode==='cpu'&&i===1)?CPUKAT:(ARM.equip[i]||'mumei')]||KMAP.mumei; }
 function pickCpuKat(){ const x=clamp((RUN.n-1)/9); const w=[['並',lerp(1,0.25,x)],['上',lerp(0.12,0.45,x)],['極',lerp(0,0.22,x)],['幻',lerp(0,0.06,x)],['絶',lerp(0,0.015,x)]];
@@ -387,7 +391,7 @@ function startMatch(mode,base){
 /* オンライン対戦を始める。o={me,seed,startAt,clockOff,oppKat,oppName,myName,send} */
 function startOnline(o){
   NETCLK={off:o.clockOff}; NET.me=o.me; NET.seq=0; NET.oppH=-Infinity; NET.remoteQ.length=0; NET.fightFrom=Infinity;
-  NET.rng=mulberry32(o.seed|0); NET.send=o.send||null; NET.oppKat=o.oppKat||'mumei'; NET.ids=o.ids||[]; if(window.IssenZetsu&&NET.ids.length) window.IssenZetsu.refresh(NET.ids.filter(Boolean)); NET.oppName=o.oppName||'相手'; NET.myName=o.myName||'あなた'; NET.wait=''; NET.rate=null;
+  NET.rng=mulberry32(o.seed|0); NET.send=o.send||null; NET.oppKat=o.oppKat||'mumei'; NET.ids=o.ids||[]; NET.cos=[null,null]; if(window.IssenCostume&&NET.ids.length) IssenCostume.load(NET.ids).then(r=>{ NET.cos=r; }); if(window.IssenZetsu&&NET.ids.length) window.IssenZetsu.refresh(NET.ids.filter(Boolean)); NET.oppName=o.oppName||'相手'; NET.myName=o.myName||'あなた'; NET.wait=''; NET.rate=null;
   NET.watch=!!o.watch; NET.myH=-Infinity; NET.myKat=o.myKat||'mumei'; NET.toWin=o.toWin|0; NET.tag=o.tag||''; NET.back=o.back||''; NET.hSent=-Infinity; NET.st={n:0,inWait:0,inMax:0,stall:0,opp:0,oppMax:0,rtt:0,fps:60,maxAt:0};
   for(const k of TIMING_KEYS) CFG[k]=DEF[k];   // 二人の判定を必ずそろえるため、オンラインでは確定値だけを使う
   pauseWhy.clear(); pausedAt=null;
@@ -693,6 +697,11 @@ function drawBody(c,x,gy,h,face,J,o){
   c.lineCap='round'; c.lineJoin='round';
   const poly=(pts,col,w)=>{ c.strokeStyle=col; c.lineWidth=w; c.beginPath(); pts.forEach((p,i)=>{const q=M(p); if(i) c.lineTo(q[0],q[1]); else c.moveTo(q[0],q[1]);}); c.stroke(); };
   const hd=J.head, tt=o.time||0, wav=Math.sin(tt*6+o.seed)*0.015;
+  // 衣装: 新・一閃と同じ絵を、頭の大きさを合わせて重ねる（後ろ・胴・頭の三枚）
+  const CO=!o.mono&&o.cos&&window.IssenCostume, KC=0.075/10.5, cgo=CO&&(()=>{ const P=q=>[q[0]/KC,-q[1]/KC], hp=P(J.hip), nk=P(J.neck), hq=P(hd);
+    return { hx:hp[0], hy:hp[1], shx:nk[0], shy:nk[1], hcx:hq[0], hcy:hq[1], lean:Math.atan2(nk[0]-hp[0],nk[1]-hp[1]), fr:tt*60, ink }; })();
+  const cosL=L=>{ if(!CO) return; c.save(); c.translate(x,gy); c.scale(h*KC*face,-h*KC); CO.draw(c,o.cos,L,cgo); c.restore(); };
+  cosL('back');
   const tb=[hd[0]-0.065,hd[1]-0.012];
   poly([tb,[tb[0]-0.09,tb[1]+0.03+wav],[tb[0]-0.17,tb[1]+0.02-wav]],o.mono||o.col,lw*0.7);
   poly([tb,[tb[0]-0.08,tb[1]+0.06-wav],[tb[0]-0.14,tb[1]+0.085+wav]],o.mono||o.col,lw*0.6);
@@ -700,6 +709,7 @@ function drawBody(c,x,gy,h,face,J,o){
   poly([J.hip,J.kB,J.fB],ink,lw);
   poly([J.hip,J.kF,J.fF],ink,lw);
   poly([J.neck,J.hip],ink,lw*1.1);
+  cosL('body');
   poly([[J.hip[0]-0.05,J.hip[1]-0.02],[J.hip[0]+0.05,J.hip[1]-0.045]],o.mono||o.col,lw*1.35);
   const s2=[J.hip[0]+0.11,J.hip[1]-0.04]; let dx=0.36, dy=-0.12; const dl=Math.hypot(dx,dy); dx/=dl; dy/=dl;
   const s1=[s2[0]-dx*0.56,s2[1]-dy*0.56];
@@ -733,6 +743,7 @@ function drawBody(c,x,gy,h,face,J,o){
   poly([J.neck,J.eF,J.hF],ink,lw);
   const hq=M(hd); c.fillStyle=ink; c.beginPath(); c.arc(hq[0],hq[1],h*0.075,0,7); c.fill();
   poly([[hd[0]-0.072,hd[1]-0.012],[hd[0]+0.07,hd[1]-0.032]],o.mono||o.col,lw*0.85);
+  cosL('head');
 }
 function drawFighter(c,v,J,o){
   const h=FH, gy=GY;
@@ -1227,7 +1238,7 @@ function renderView(c,now,V,dt,vw){
   const zf=zetsuField(now);
   if(zf.b>0) drawZetsuField(c,now,zf); else drawMutualStage(c,now);
   if(G.phase!=='title') for(let i=0;i<2;i++){ c.save(); if(zf.f>0.05){ c.shadowColor='rgba(255,190,200,'+(0.9*zf.f)+')'; c.shadowBlur=Math.max(6,FH*0.05); }
-    drawFighter(c,V[i],P[i].J,{col:COL[i].main,glint:V[i].glint,time:now/1000,seed:i*2,kat:katOf(i)}); c.restore(); }
+    drawFighter(c,V[i],P[i].J,{col:COL[i].main,glint:V[i].glint,time:now/1000,seed:i*2,kat:katOf(i),cos:cosOf(i)}); c.restore(); }
   for(let i=0;i<2;i++) if(V[i].extras&&(G.phase==='fight'||G.phase==='ready')) drawExtras(c,V[i],P[i],now);
   drawParts(c,'rgba(20,21,18,0.9)');
   if(G.phase!=='title'){ if(zf.b>0) drawZetsuPetals(c,now,dt,zf); else drawLeaves(c,now,dt,mutualLevel(now)); }

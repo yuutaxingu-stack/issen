@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0c0b0e">
+<title>衣装　一閃</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/event.css?v=2">
+<link rel="stylesheet" href="css/costume.css?v=1">
+</head>
+<body class="cos">
+<div id="ev" hidden>
+  <header class="top">
+    <a class="back" href="index.html">戻る</a>
+    <div class="purse"><b id="c_coins">0</b><small>銭</small><b id="c_steel">0</b><small>玉鋼</small></div>
+  </header>
+  <section class="stage">
+    <canvas id="c_big" width="360" height="400" aria-label="着た姿"></canvas>
+    <div class="sinfo">
+      <h1>衣装</h1>
+      <p class="sname" id="c_name"></p>
+      <p class="snote" id="c_note"></p>
+      <div class="sact" id="c_act"></div>
+      <p class="godnote" id="c_god" hidden>公開前です。いまは神様アカウントにだけ見えています。</p>
+    </div>
+  </section>
+  <nav class="ctabs" id="c_tabs"></nav>
+  <div class="cgrid" id="c_grid"></div>
+  <p class="msg" id="e_msg" role="status"></p>
+</div>
+<div id="closed" class="cover" hidden><div><h2>衣装</h2><p id="c_text">衣装屋はまだ開いていません</p><a class="go" href="index.html">タイトルへ</a></div></div>
+<div id="loading" class="cover"><div><p>読み込み中</p></div></div>
+<script src="js/online-config.js"></script>
+<script src="js/no-link.js"></script>
+<script src="js/net.js"></script>
+<script src="js/costume.js?v=2"></script>
+<script src="js/costume-ui.js?v=1"></script>
+</body>
+</html>

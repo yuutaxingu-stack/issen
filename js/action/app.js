@@ -1663,6 +1663,8 @@ function onlineStart(o){
   GAME.kats = (o.kats || []).map(id => (window.IssenKatLook || {})[id] ? id : 'mumei');
   applyTune(); // ネット対戦はいつもの値
   sim = new A.Sim({ toWin: 2, kits: o.kits, dashRoll: o.dashRoll || [false, false] });
+  GAME.cos = [null, null]; GAME.cos[o.me] = MYCOS; // 衣装: 相手の分はサーバーから
+  if (o.oppId && window.IssenCostume) IssenCostume.load([o.oppId]).then(r => { if (GAME.mode === 'online' && GAME.cos) GAME.cos[1 - o.me] = r[0]; });
   const zin = sim.p.some(p => p.kit === 'ouka') ? 110 : 0;
   ON = Object.assign({ L: { ph: 'intro', t: 0, zin, log: [] }, played: new Map(), hashes: {}, round: sim.roundNo, msg: '', done: false, wait: 0 }, o);
   ON.np = NPL.NetPlay({ me: o.me, delay: o.delay == null ? 2 : o.delay, maxRoll: 12, save: onSave, load: onLoad, step: onStep });

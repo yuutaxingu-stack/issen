@@ -12,11 +12,11 @@ $RUN "$BIN/pg_ctl -D $D/data -o '-k $D -p 5498 -c listen_addresses=' -l $D/log -
 [ -z "$KEEP" ] && trap '$RUN "$BIN/pg_ctl -D $D/data -m fast stop" >/dev/null' EXIT
 Q="psql -h $D -p 5498 -U postgres -v ON_ERROR_STOP=1 -q"
 $Q -f tests/supabase-stub.sql
-for f in schema save-data ranking profile event; do $Q -f supabase/$f.sql; done
+for f in schema save-data ranking profile event costume; do $Q -f supabase/$f.sql; done
 $Q -f tests/event-db-test.sql
 SNAP="select * from public.event_wallet order by id; select * from public.costume_own order by id; select id, open, starts_at, ends_at from public.events"
 $Q -Atc "$SNAP" > "$D/before.txt"
 echo '--- SQLをもう一度実行（アップデートのまね）'
-for f in schema save-data ranking profile event; do $Q -f supabase/$f.sql; done
+for f in schema save-data ranking profile event costume; do $Q -f supabase/$f.sql; done
 $Q -Atc "$SNAP" > "$D/after.txt"
 if cmp -s "$D/before.txt" "$D/after.txt"; then echo 'OK もう一度実行しても羽・衣装・公開は変わらない'; else echo 'NG 変わった'; diff "$D/before.txt" "$D/after.txt"; exit 1; fi

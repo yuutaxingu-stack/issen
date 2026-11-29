@@ -130,7 +130,7 @@
     const roll = []; roll[ME] = !!st.mine.roll; roll[OP] = !!h.roll; // ダッシュ中の守の設定は、それぞれの人のもの
     const off = ME === 1 ? st.off : 0;
     cover(null);
-    AP.onlineStart({ me: ME, kits, kats, names, dashRoll: roll, kat: st.mine.kat, startAt, now: () => performance.now() + off, delay: 2,
+    AP.onlineStart({ me: ME, kits, kats, names, dashRoll: roll, kat: st.mine.kat, oppId: st.oppId, startAt, now: () => performance.now() + off, delay: 2,
       onLocal, onOver: report, onExit: why => leave(why) });
   }
 

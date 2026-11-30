@@ -12,7 +12,7 @@ export PGOPTIONS="-c client_min_messages=warning"
 Q="psql -h $D -p 5497 -U postgres -v ON_ERROR_STOP=1 -q"
 $Q -f tests/supabase-stub.sql
 # 本番と同じ順に流してから、差分 invites.sql を当てる
-for f in schema save-data ranking team chat profile action-online god-friends no-links; do $Q -f supabase/$f.sql >/dev/null; done
+for f in schema save-data ranking chat profile action-online god-friends no-links; do $Q -f supabase/$f.sql >/dev/null; done
 $Q -f supabase/invites.sql
 $Q -At -f tests/invite-db-test.sql > "$D/out.txt" 2>&1 || { cat "$D/out.txt"; exit 1; }
 grep -E "^(OK|NG)" "$D/out.txt"

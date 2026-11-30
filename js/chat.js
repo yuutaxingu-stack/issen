@@ -277,7 +277,7 @@
   const RULE = { free: '自由戦', taisho: '大将戦', tournament: 'トーナメント', kachinuki: '勝ち抜き団体戦' };
   function line(m){
     const r = m.ref || {};
-    const team = r.room ? '<span class="cteam">団体戦</span>' : '';
+    const team = '';
     const n0 = esc(r.n0 || nameOf(m.author)), n1 = esc(r.n1 || nameOf(m.partner));
     if (m.kind === 'match_start') {
       return '<li class="cnews">' + team + '<span class="cnm">' + n0 + '</span> 対 <span class="cnm">' + n1 + '</span>　立ち合い<time>' + when(m.created_at) + '</time></li>';
@@ -300,11 +300,6 @@
         (open ? '<span class="crl" data-until="' + m.id + '">' + left(m) + '</span>' : '<span class="crl">' + (r.match_id ? '受けた：' + esc(nameOf(r.taker)) : 'しめ切り') + '</span>') +
         (open && !mine ? '<button type="button" class="obtn pri" data-take="' + m.id + '">受けて立つ</button>' : '') +
         (open && mine ? '<button type="button" class="obtn" data-op="shut">しめる</button>' : '') + '</div>';
-    } else if (m.kind === 'team') {
-      const open = r.open && !m.deleted, canJoin = open && !mine && r.room && window.IssenTeam && IssenTeam.join;
-      body = '<div class="crec cteamrec' + (open ? '' : ' shut') + '"><span class="crt">団体戦</span><span class="crl">' +
-        esc([RULE[r.rule] || '', r.n ? r.n + '人' : '', m.body || '参陣を募る'].filter(Boolean).join('・')) + (open ? '' : '　しめ切り') + '</span>' +
-        (canJoin ? '<button type="button" class="obtn pri" data-team="' + esc(r.room) + '">参陣</button>' : '') + '</div>';
     } else {
       body = '<p>' + bodyHtml(m) + '</p>';
     }
@@ -408,7 +403,6 @@
   el.addEventListener('click', async e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.take) return take(Number(t.dataset.take), t);
-    if (t.dataset.team) { if (window.IssenTeam) { close(); IssenTeam.join(t.dataset.team); } return; }
     if (t.dataset.who) { const m = C.msgs.find(x => String(x.id) === t.dataset.who); if (m) msgSheet(m); return; }
     if (t.dataset.pick) { const f = N.friends.find(x => x.id === t.dataset.pick); if (f) pickFriend(f); return; }
     if (t.dataset.open) return show('dm', t.dataset.open);

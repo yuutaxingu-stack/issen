@@ -76,10 +76,10 @@
     try {
       let { data: d, error } = all ? await N.sb.rpc('global_ranking', { p_game: g, p_tab: tab })
                                    : await N.sb.rpc('friend_ranking', { p_game: g });
-      if (error && missing(error) && all) throw Object.assign(new Error('全員の番付はまだ準備中です'), { soon: true });
+      if (error && missing(error) && all) throw Object.assign(new Error('全員のランキングはまだ準備中です'), { soon: true });
       // サーバーの SQL がまだ古い（一閃と新・一閃を分ける前）なら、一閃は前の形で読む
       if (error && missing(error)) {
-        if (g !== 'issen') throw Object.assign(new Error('新・一閃の番付はまだ準備中です'), { soon: true });
+        if (g !== 'issen') throw Object.assign(new Error('新・一閃のランキングはまだ準備中です'), { soon: true });
         ({ data: d, error } = await N.sb.rpc('friend_ranking'));
       }
       if (error) throw error;
@@ -88,7 +88,7 @@
       data = d;
       if (window.IssenProfile && d && d.rows) window.IssenProfile.loadTags(d.rows.map(r => r.id));
     } catch (e) {
-      if (k === keyOf()) err = e.soon ? e.message : missing(e) ? '番付はまだ準備中です' : N.jp(e);
+      if (k === keyOf()) err = e.soon ? e.message : missing(e) ? 'ランキングはまだ準備中です' : N.jp(e);
     } finally { loading = false; }
     if (k !== keyOf()) { if (!cache[keyOf()]) load(); else { data = cache[keyOf()]; render(); } return; }
     render();
@@ -129,7 +129,7 @@
         say(res === 'accepted' ? nm + 'とフレンドになりました' : res === 'already' ? nm + 'とはもうフレンドです' : nm + 'へフレンド申請を送りました');
       }
     } catch (x) {
-      say(missing(x) ? '番付からの申請はまだ準備中です' : x.message || String(x));
+      say(missing(x) ? 'ランキングからの申請はまだ準備中です' : x.message || String(x));
     } finally { delete busy[id]; render(); }
   });
 
@@ -145,9 +145,9 @@
     $('r_login').hidden = loggedIn || !(N && N.configured() && N.ready);
     $('r_reload').hidden = !loggedIn;
     let msg = '';
-    if (!N || !N.configured()) msg = '番付は準備中です';
+    if (!N || !N.configured()) msg = 'ランキングは準備中です';
     else if (!N.ready) msg = 'つないでいます…';
-    else if (!loggedIn) msg = '番付は、自分とフレンドの記録を並べます。オンラインでログインすると見られます。';
+    else if (!loggedIn) msg = 'ランキングは、自分とフレンドの記録を並べます。オンラインでログインすると見られます。';
     else if (err) msg = err;
     else if (loading && !data) msg = '読み込んでいます…';
     $('r_msg').textContent = msg || flash;
@@ -171,7 +171,7 @@
     const me = $('r_me');
     me.hidden = !mine && !(all && data && !err);
     if (!mine && all && data && !err) {
-      me.innerHTML = '<span class="rsub"><span>' + (tab === 'power' ? '一度対戦すると、あなたも全員の番付に載ります' : 'CPU戦で一人抜くと、あなたも全員の番付に載ります') + '</span></span>';
+      me.innerHTML = '<span class="rsub"><span>' + (tab === 'power' ? '一度対戦すると、あなたも全員のランキングに載ります' : 'CPU戦で一人抜くと、あなたも全員のランキングに載ります') + '</span></span>';
     }
     if (mine) {
       const n = all ? data.count : list.length;
@@ -187,7 +187,7 @@
           '<span class="rsub"><span>/ ' + data.total + '振り</span><span>' + esc(place) + '</span></span>';
       }
     }
-    $('r_note').textContent = loggedIn ? T.note + (tab === 'book' ? '' : '　一閃と新・一閃は別々に数えます。') + (all ? '　全員の番付は上位百人まで並べます。' : '　自分とフレンドだけの番付です。') : '';
+    $('r_note').textContent = loggedIn ? T.note + (tab === 'book' ? '' : '　一閃と新・一閃は別々に数えます。') + (all ? '　全員のランキングは上位百人まで並べます。' : '　自分とフレンドだけのランキングです。') : '';
   }
 
   // 対戦が始まるときは閉じる

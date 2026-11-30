@@ -1433,7 +1433,11 @@ function openBoxForAll(b,btn){
     e=>{ btn.disabled=false; delete btn.dataset.ask; btn.classList.remove('ask'); btn.textContent=b.mei+'を全員に公開'; if(window.IssenNet&&IssenNet.toast) IssenNet.toast(e.message,5000); });
 }
 function gachaFor(id){ const b=liveBoxes().find(x=>x.pick===id); if(!b) return false; openGacha('pull'); GA.box=b; refreshCoins(); return true; }
-function openGacha(tab){ banStop(); gachaEl.hidden=false; uiCache=''; GA.box=null; GA.phase='idle'; setTab(tab||'pull'); showSkip(); document.getElementById('g_res').hidden=true; refreshCoins(); gSize(); if(!GA.raf) GA.raf=requestAnimationFrame(gLoop); }
+/* 刀帳を図鑑の中でも見せる（神様だけ先に、図鑑と刀帳を一つに）: 刀帳の一覧と刀の札をその画面へ移す */
+const BOOK_HOME=document.querySelector('#gacha .gwrap');
+function bookTo(el){ const b=document.getElementById('g_book'), d=document.getElementById('g_detail'); if(b.parentNode!==el){ el.appendChild(b); el.appendChild(d); } }
+window.IssenBook={ showIn(el){ bookTo(el); document.getElementById('g_book').hidden=false; renderBook(); }, hide(){ document.getElementById('g_book').hidden=true; document.getElementById('g_detail').hidden=true; zetsuStage(null); } };
+function openGacha(tab){ bookTo(BOOK_HOME); banStop(); gachaEl.hidden=false; uiCache=''; GA.box=null; GA.phase='idle'; setTab(tab||'pull'); showSkip(); document.getElementById('g_res').hidden=true; refreshCoins(); gSize(); if(!GA.raf) GA.raf=requestAnimationFrame(gLoop); }
 function closeGacha(){ banStop(); gachaEl.hidden=true; uiCache=''; cancelAnimationFrame(GA.raf); GA.raf=0; }
 const GOD_N=1000; // 運営アカウントが一度に引ける数
 const PULLMAX=1000; // 一度に引ける数の上限（サーバーの pull_gacha と同じ）
@@ -1973,7 +1977,7 @@ function doForge(){
   if(FORGEARM===0){ FORGEARM=1; forgeLabel(); setTimeout(()=>{ if(FORGEARM===1&&DETAIL===k){ FORGEARM=0; forgeLabel(); } },3000); return; }
   if(FORGEARM!==1) return;
   ensureAudio();
-  const go=()=>{ document.getElementById('g_detail').hidden=true; FORGEARM=0; setTab('pull'); startDraw([{k,isNew:true,steel:0}],0,true); };
+  const go=()=>{ document.getElementById('g_detail').hidden=true; FORGEARM=0; if(document.getElementById('g_book').parentNode!==BOOK_HOME){ if(window.IssenZukan) IssenZukan.close(); openGacha('pull'); } setTab('pull'); startDraw([{k,isNew:true,steel:0}],0,true); };
   if(ACCT){ FORGEARM=2; forgeLabel();
     ACCT.forge(k.id).then(()=>{ if(DETAIL===k) go(); else FORGEARM=0; }, e=>{ FORGEARM=0; if(DETAIL===k) forgeLabel(e.message); });
     return; }

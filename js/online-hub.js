@@ -1,6 +1,6 @@
 /* =====================================================================
    一閃 オンラインと寄合を一つの画面に（まず神様だけ）
-   左にオンライン（相手求む・団体戦・仲間の一覧）、右に寄合（皆で／密書）。
+   左にオンライン（相手求む・仲間の一覧）、右に寄合（皆で／密書）。
    名前・ID・ログアウト・招待コード・フレンド申請は「身支度」にたたむ。
    中身はこれまでの online-ui.js と chat.js のまま。ここでは並べ方と入口だけを変える。
    全員に出すときは hubOn() の神様の条件を外し、タイトルの寄合ボタンを消す。
@@ -17,7 +17,7 @@
   const hub = document.createElement('div');
   hub.id = 'o_hub'; hub.hidden = true;
   hub.innerHTML =
-    '<div class="ohbig"><button type="button" id="oh_rec" class="ohb pri">相手求む</button><button type="button" id="oh_team" class="ohb">団体戦</button></div>' +
+    '<div class="ohbig"><button type="button" id="oh_rec" class="ohb pri">相手求む</button></div>' +
     '<div class="ohh"><span class="ohk">仲間</span><span id="oh_cnt"></span><button type="button" id="oh_add" class="obtn">＋申請</button></div>';
   main.insertBefore(hub, main.firstChild);
   const prep = document.createElement('button');
@@ -47,7 +47,6 @@
   $('oh_prep').addEventListener('click', () => { body.classList.toggle('oprep'); body.classList.remove('oadd'); });
   $('oh_add').addEventListener('click', () => { body.classList.toggle('oadd'); if (body.classList.contains('oadd')) setTimeout(() => $('o_fcode').focus(), 0); });
   $('oh_rec').addEventListener('click', () => $('c_rec').click());
-  $('oh_team').addEventListener('click', () => $('m_team').click());
 
   /* ---------- 仲間の行: 「招待」→「一閃」、密書の「密」を足す ---------- */
   function patchList(){

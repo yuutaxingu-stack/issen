@@ -335,6 +335,18 @@ for (const [kit, mv] of [['ouka', 'hana'], ['common', 'shot']]) { const run1 = g
   ok(!far.act && !far.hit, '初虧: 相手が索敵に入らなければ斬らない');
   ok(near.act && near.hit && near.x < 680, '初虧: 踏み込みの途中で相手が入ったら、そこで止まって斬る (' + near.x + 'px)'); }
 
+// 八咫の羽跳をガードされたら: 抜けない・二度目が出ない・至近距離ほど守った側が有利（2026-11-30）
+{ const adv = [];
+  for (const gap of [60, 280]) {
+    const s = new A.Sim({ toWin: 9, kits: ['yata', 'common'] }); s.p[0].x = 600 * A.FP; s.p[1].x = (600 + gap) * A.FP; s.p[0].face = 1; s.p[1].face = -1;
+    let b = null, n2 = 0;
+    for (let k = 0; k < 90; k++) { s.step([k === 2 ? I({ K: 'u', R: 1 }) : I({ R: k < 12, U: k >= 12 && k < 30 }), I({ G: 1 })]);
+      for (const e of s.ev) { if (e.t === 'block' && e.mv === 'hane') b = e; if (e.t === 'hane' && e.n === 2) n2++; } s.ev = []; }
+    ok(b && s.p[0].x < s.p[1].x && n2 === 0, `羽跳をガードされると抜けず、二度目も出ない（${gap}px）`);
+    adv.push(b ? -b.adv : 0);
+  }
+  ok(adv[0] > adv[1] && adv[1] > 0, `羽跳のガード: 近いほど守った側が有利（至近 +${adv[0]}F、遠く +${adv[1]}F）`);
+}
 console.log(fail ? fail + ' 件失敗' : 'すべて成功'); process.exit(fail ? 1 : 0);
 
 // 2026-11-28 居合がなくなった後の決着名: 一閃・紙一重・流転・疾風

@@ -106,7 +106,8 @@ const KIT = { common: { n: '共通', s1: 'shot', s1a: 'shot', s2: 'rise', s2a: '
 const TREE = { hp: 4000, name: ['', '開花', '満開', '落花'], box: [null, [-22, 0, 44, 80], [-60, 0, 120, 170], [-60, 0, 120, 170]] };
 // 花嵐の当たる大きさ（2026-11-26 面積で3倍に）。射程は無限で壁まで飛ぶ。飛んだ距離 grow px ごとに大きさ +1倍（最大 maxW 倍）、
 // dmgPer px ごとに威力 +100%（最大 maxDm%）。遠いほど花が散って広く、重くなる
-const HANE = { sp: 3400, d1: 9, gap: 5, d2: 9, win: 9 }; // 羽跳: 速さ（1Fに進むpx×100）、一度目・間・二度目のF（d1+gap+d2 = hane の持続）、win = 二度目の向きを受け付けるF（間の終わりから数える。間より長ければ一度目の終わりも含む）
+const HANE = { sp: 3400, d1: 9, gap: 5, d2: 9, win: 9, blkNear: 16, blkFar: 4, blkStun: 8 }; // 羽跳: 速さ（1Fに進むpx×100）、一度目・間・二度目のF（d1+gap+d2 = hane の持続）、win = 二度目の向きを受け付けるF（間の終わりから数える。間より長ければ一度目の終わりも含む）
+// blkNear/blkFar = ガードされたときの守った側の有利F（blkStun = 守った側の固まり、跳んだ側はそれ＋有利F 動けない）。跳び出してすぐ（至近距離）ほど blkNear、跳び終わり近く（遠くから）ほど blkFar（2026-11-30 ユーザー）
 /* 八咫の横＋技は使うたびに 初虧 → 食甚 → 復円 と変わる。復円を溜めきると初虧に戻る */
 const ECL = ['shoki', 'shokujin', 'fukuen'], ECLN = ['初虧', '食甚', '復円'];
 const SHOKI = { max: 56, d0: 90, dPer: 7, dw: 90, dh: 100 }; // dw・dh = 前の索敵の幅・高さ（相手が入ったら斬る）   // 初虧: 溜めは最大56F、踏み込みは 90px + 溜め1Fごとに7px（2026-11-28 ユーザーの調整）
@@ -236,7 +237,7 @@ Sim.prototype.startMove = function(p, id){
   p.sjOK = false;
   if (id === 'shoki') { p.ecl = 1; p.chg = 0; } else if (id === 'shokujin') { p.ecl = 2; p.fuku = 0; } else if (id === 'fukuen') p.chg = 0;
   p.treeHit = false;
-  if (id === 'hane') { p.haneUsed = true; p.haneN = 0; p.hane2 = false; p.hdx = 0; p.hdy = 1000; }
+  if (id === 'hane') { p.haneUsed = true; p.haneN = 0; p.hane2 = false; p.hdx = 0; p.hdy = 1000; p.haneBlk = false; }
   p.st = 'atk'; p.mv = id; p.mvf = 0; p.hitDone = false; p.chainReq = false; p.buf.A = 0; p.cb = null; p.wk = null; p.spB = 0;
   if (id === 'iai' || id === 'airiai') { p.buf.G = 0; const o = this.p[1 - p.i]; if (o.x !== p.x) p.face = sgn(o.x - p.x); }
   this.ev.push({ t: 'start', p: p.i, mv: id });
@@ -538,6 +539,7 @@ function haneDir(p){
   const n = h && v ? 707 : 1000; return [h * n, v * n];
 }
 Sim.prototype.haneMove = function(p, m){
+  if (p.haneBlk) { if (p.ground) p.vx = toward(p.vx, 0, PH.gFric); else p.vy += PH.grav; return; } // ガードされた後: もう跳ばず、その場で固まる
   const f = p.mvf, a = m.s, b = a + HANE.d1, c = b + HANE.gap, e = m.s + m.a;
   const go = () => { p.vx = Math.trunc(p.hdx * HANE.sp / 1000); p.vy = Math.trunc(p.hdy * HANE.sp / 1000);
     if (p.ground && p.hdy > 0) { p.ground = false; p.plat = -1; } if (p.ground) p.vy = 0; else p.vy += PH.grav; p.ff = false; if (!p.ground) p.dropF = Math.max(p.dropF, 2); }; // 跳んでいる間は足場に乗らずに抜ける
@@ -706,6 +708,15 @@ Sim.prototype.applyHit = function(a, d, m, s, pj){
     if (m.grab) { /* 投げる */ }
     else {
       d.st = 'bstun'; d.hs = m.bs + late; d.vx = dir * 520;
+      if (m.hane && !pj) { // 羽跳をガードされた: 相手を抜けずにその場で止まり、二度目も出ない。至近距離ほど守った側が有利
+        const k = a.mvf >= m.s + HANE.d1 + HANE.gap ? a.mvf - (m.s + HANE.d1 + HANE.gap) : a.mvf - m.s;
+        const near = Math.max(0, Math.min(1, 1 - k / (HANE.d1 - 1))), adv = Math.round(HANE.blkFar + (HANE.blkNear - HANE.blkFar) * near);
+        a.mvf = m.total - (HANE.blkStun + adv); a.hq = null; a.haneBlk = true; a.vx = -dir * 300; if (!a.ground) a.vy = 0;
+        d.hs = HANE.blkStun; d.vx = dir * 260;
+        this.hitstop = 4;
+        ev.push({ t: 'block', p: d.i, by: a.i, x: hx, y: hy, mv: m.id, adv: -adv, gd: gdBase, shot: false });
+        return;
+      }
       this.hitstop = m.dmg >= 700 || Array.isArray(m.dmg) ? 7 : 4;
       ev.push({ t: 'block', p: d.i, by: a.i, x: hx, y: hy, mv: m.id, adv: mvRem == null ? null : m.bs + late - mvRem, gd: gdBase, shot: !!pj });
       return;
@@ -828,7 +839,7 @@ Sim.prototype.step = function(inputs){
   for (const p of P) this.physics(p);
   // 押し合い
   const a = P[0], b = P[1];
-  const thru = q => q.st === 'atk' && (q.mv === 'hane' || q.mv === 'shokujin'); // 羽跳・食甚は相手をすり抜ける
+  const thru = q => q.st === 'atk' && ((q.mv === 'hane' && !q.haneBlk) || q.mv === 'shokujin'); // 羽跳・食甚は相手をすり抜ける（羽跳はガードされたら抜けない）
   if (Math.abs(a.y - b.y) < 100 * FP && a.st !== 'roll' && b.st !== 'roll' && a.st !== 'down' && b.st !== 'down' && !thru(a) && !thru(b)) {
     const dx = b.x - a.x, ov = 44 * FP - Math.abs(dx);
     if (ov > 0) { const s = dx >= 0 ? 1 : -1, hlf = Math.ceil(ov / 2); a.x -= s * hlf; b.x += s * hlf;

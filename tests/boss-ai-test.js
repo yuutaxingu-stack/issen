@@ -115,4 +115,11 @@ B.T.poke = true;
 { const s = sim(200, 1300), ai = new B.ZetsuAI(1, rnd); let atk = 0;
   for (let f = 0; f < 20; f++) { s.step([I(), ai.input(s)]); if (s.p[1].st === 'atk') atk++; s.ev = []; }
   ok(atk === 0, '④ 遠くからは飛び道具を撃たない（当たる距離の攻撃だけ）'); }
+// ⑤ 弱斬り一段目が地上の相手に当たったら羽跳の連撃（9連撃、無理なら追い越して戻る5連撃）
+B.T.poke = false;
+for (const [bx, D, want] of [[900, 146, 9], [900, 100, 9], [A.WALL_L / A.FP + 160, 100, 5]]) {
+  const s = sim(bx - D, bx), ai = new B.ZetsuAI(1, rnd); const h = [];
+  for (let k = 0; k < 300; k++) { let ib = ai.input(s); if (k === 0) ib = I({ A: 1 }); s.step([I(), ib]); for (const e of s.ev) if (e.t === 'hit' && e.by === 1) h.push(e.mv); s.ev = []; }
+  ok(h.length >= want && h.includes('haneX'), `⑤ 弱斬り（${D}px${want === 5 ? '・端の近く' : ''}）から ${h.length}連撃: ${h.join(' ')}`);
+}
 process.exit(fail ? 1 : 0);

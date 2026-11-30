@@ -8,6 +8,9 @@
       その中で一番ダメージ（連撃の合計）が大きいもの。走ってから出して間に合うものも比べる
    ④ 移動は常にダッシュ。同じ場面で同じ技を打たれたら覚えて、次から読んですぐガード。
       保つ間合いはときどきランダムに変える。攻撃が当たる距離なら一番ダメージの大きい技を当てる
+   ⑤ 弱斬り一段目が地上の相手に当たったら: 弱斬り三段 → 少し遅らせて羽跳で追う。
+      追い越したら二度目の向きで元の側へ戻る（5連撃）。追い越さなければ弱斬り三段 → 最速の羽跳 → 戻る（9連撃）。
+      遅らせるコマ・跳ぶ向きは、当たった瞬間の盤面を写して総当たりで探す（数コマに分けて計算）
    計算（sim.js）には触れず、毎コマの入力だけを作る。
    ===================================================================== */
 (function(root){
@@ -33,6 +36,7 @@ const T = {
   poke: true,       // ④ 当たる距離なら攻撃する（試しで切れるように）
   pokeEvery: 4,     // ④ 攻撃が当たる距離か、何コマごとに確かめるか（重さ対策）
   pokeMs: 5,
+  comboMs: 4,       // ⑤ 連撃の筋を探すのに一コマで使う時間（ミリ秒）
   react: [13, 22],  // ② 相手の技が出てから反応するまでのコマ（60コマ = 1秒。13〜22 = 0.22〜0.37秒）
   dodge: 0.3,       // ② 攻撃に回避で応える割合（残りはガード）
   shotGuard: 0.9,   // ② 飛び道具をガードする割合（残りは回避）
@@ -64,6 +68,8 @@ ZetsuAI.prototype.reset = function(){
   this.armed = 0;          // ③ ガード・回避した後、反撃を探す残りコマ
   this.route = null;       // ③ 実行中の反撃 { seq: 毎コマの入力, k: 何コマ目, name }
   this.lastPunish = null;  // ③ 直近に選んだ反撃（試し・表示用）
+  this.combo = null;       // ⑤ 弱斬りからの連撃 { snap, k: 写してから何コマ目, todo: 試す候補, best, done }
+  this.comboSeen = null; this.lastCombo = null;
   this.keepNow = null; this.keepUntil = 0; // ④ 今の間合い
   this.sceneKey = null;    // ④ 相手が技を出す前の場面
   this.cool = 0;           // ④ 先ガードの休み
@@ -162,6 +168,16 @@ ZetsuAI.prototype.input = function(s){
     }
   }
   if (this.dodgeStep) return this.dodgeNext(p);
+
+  /* ---------- ⑤ 弱斬り一段目が地上の相手に当たったら、羽跳の連撃 ---------- */
+  if (p.st === 'atk' && p.mv === 'jab1' && p.hitDone && o.ground && (o.st === 'hit' || o.st === 'tumble')) {
+    const id = s.frame - p.mvf;
+    if (this.comboSeen !== id) { this.comboSeen = id; this.route = null; this.combo = startCombo(s, b); }
+  }
+  if (this.combo) {
+    const out = this.comboStep(s, p);
+    if (out) return out;
+  }
 
   /* ---------- ③ ガード・回避の後、硬直に反撃 ---------- */
   if (this.route) {
@@ -278,11 +294,71 @@ ZetsuAI.prototype.poke = function(s){
   let best = null;
   for (const st of STARTERS.concat(p.st === 'dash' ? DASHSTART : [])) {
     if (now() - t0 > T.pokeMs) break;
-    const seq = st.f(d).map((x, i) => i === 0 && p.st === 'dash' ? Object.assign({}, dirOf(d), x) : x);
+    const seq = st.f(d).map((x, i) => i === 0 && p.st === 'dash' && st.dash ? Object.assign({}, dirOf(d), x) : x);
     const r = tryRoute(s, b, seq, 0, true); // 飛び道具（k:'p'）で当たったものは「当たる距離」の攻撃に数えない
+    if (r && typeof r === 'object' && r.first === 'jab1' && o.ground && p.kit === 'yata') return Object.assign({ name: st.n + '→連撃', seq }, r); // ⑤ 弱斬りが当たるなら、そこから羽跳の連撃（ほかの技より大きい）
     if (r && typeof r === 'object' && !(MV[r.first] && MV[r.first].k === 'p') && (!best || r.dmg > best.dmg || (r.dmg === best.dmg && r.at < best.at))) best = Object.assign({ name: st.n, seq }, r);
   }
   return best;
+};
+/* ⑤ 連撃の筋を一つ写しの盤面で通す。入力を毎コマ記録して返す
+   p = { d: 三段目から羽跳までの遅らせ, a: 一度目の向き, back: 追い越したときの戻りの向き（null なら戻らず弱斬りへ）,
+         d2, a2, b2: 二回目の羽跳の遅らせ・向き・戻り }  向きは f=相手の方 b=後ろ u=上 d=下 の組み合わせ */
+const CW2 = 13; // 二度目の向きを入れ始めるコマ（羽跳を押してから）
+function comboRun(snap, b, p){
+  const s = cloneSim(snap), ob = 1 - b, P = s.p[b], O = s.p[ob], tw = sgn(O.x - P.x) || P.face;
+  const dir = k => { const o = {}; if (k.includes('f')) o[tw > 0 ? 'R' : 'L'] = 1; if (k.includes('b')) o[tw > 0 ? 'L' : 'R'] = 1; if (k.includes('u')) o.U = 1; if (k.includes('d')) o.D = 1; return o; };
+  const seq = []; let ph = 0, j3 = -1, hs = -1, t0 = 0, hits = 0, passed = false, x0 = 0, lastHit = 0, fails = false;
+  for (let k = 0; k < 230; k++) {
+    let i = {};
+    if (ph === 0) { if (k % 2 === 0) i = { A: 1 }; if (j3 >= 0) ph = 1; }
+    if (ph === 1) { if (k >= j3 + p.d) { i = Object.assign({ K: 'u' }, dir(p.a)); hs = k; ph = 2; x0 = sgn(O.x - P.x); } }
+    else if (ph === 2) { const r = k - hs;
+      if (r < 9) i = dir(p.a);
+      else if (passed && p.back && r >= CW2 && r < CW2 + 6) i = dir(p.back);
+      else if (!passed && !p.back && r > 12 && P.ground && ['idle', 'land', 'walk'].includes(P.st)) { ph = 3; t0 = k; j3 = -1; }
+      else if (r > 70) break; }
+    if (ph === 3) { if ((k - t0) % 2 === 0) i = { A: 1 }; if (j3 >= 0) ph = 4; }
+    if (ph === 4) { if (k >= j3 + p.d2) { i = Object.assign({ K: 'u' }, dir(p.a2)); hs = k; ph = 5; x0 = sgn(O.x - P.x); } }
+    else if (ph === 5) { const r = k - hs; if (r < 9) i = dir(p.a2); else if (r >= CW2 && r < CW2 + 6) i = dir(p.b2); else if (r > 60) break; }
+    seq.push(i);
+    s.step(stepIns(b, I(i)));
+    for (const e of s.ev) { if (e.t === 'start' && e.p === b && e.mv === 'jab3') j3 = k; if (e.t === 'hit' && e.by === b) { hits++; lastHit = k; } if (e.t === 'block' && e.by === b) fails = true; }
+    s.ev = [];
+    if ((ph === 2 || ph === 5) && x0 && sgn(O.x - P.x) === -x0) passed = true;
+    if (fails || s.over || (hits && k - lastHit > 45)) break;
+  }
+  return { hits: fails ? 0 : hits + 1, seq, passed }; // +1 = 写す前に当たった弱斬り一段目
+}
+function startCombo(s, b){
+  const todo = [];
+  for (let d = 4; d <= 24; d++) for (const a of ['f', 'fd', 'fu']) { todo.push({ d, a, back: 'b' }); todo.push({ d, a, back: 'bu' }); todo.push({ d, a, back: null }); }
+  return { snap: cloneSim(s), k: 0, todo, more: [], best: null, done: false };
+}
+const C2 = []; for (const d2 of [8, 7, 9, 6, 10, 5, 11]) for (const a2 of ['fu', 'f', 'fd']) for (const b2 of ['b', 'bu', 'bd']) C2.push({ d2, a2, b2 });
+ZetsuAI.prototype.comboStep = function(s, p){
+  const C = this.combo, now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
+  // 数コマに分けて候補を試す（一コマ comboMs まで）。9連撃が見つかればそこでやめる
+  while (!C.done && now() - t0 < T.comboMs) {
+    const p1 = C.todo.shift() || C.more.shift();
+    if (!p1) { C.done = true; break; }
+    const r = comboRun(C.snap, this.b, p1); r.kAt = r.seq.findIndex(x => x.K); // 羽跳を押すコマ
+    if (r.kAt >= C.k && (!C.best || r.hits > C.best.hits)) C.best = Object.assign({ p: p1 }, r);
+    if (r.hits >= 9) C.done = true;
+    if (p1.back === null && !r.passed && r.hits >= 4 && !p1.d2) { for (const q of C2) C.more.push(Object.assign({}, p1, q)); } // 追い越さなかった筋: 二回目の弱斬り→羽跳を足して試す
+  }
+  // 決める前でも、最初の弱斬り三段（どの候補も同じ入力）は進めてよい。羽跳を押す前までに決める
+  const k = C.k++;
+  if (C.best && C.best.kAt < k && !C.locked) C.best = null; // もう押す時を過ぎた筋は使えない
+  const decided = C.locked || C.done || (C.best && C.best.hits >= 5 && C.best.kAt - k <= 1);
+  if (decided && C.best) C.locked = true;
+  if (decided && C.best && C.best.hits >= 5) {
+    this.lastCombo = { hits: C.best.hits, p: C.best.p };
+    if (k < C.best.seq.length) return I(C.best.seq[k]);
+    this.combo = null; return null;
+  }
+  if (C.done) { this.combo = null; return null; } // つながる筋がなかった
+  return I(k % 2 === 0 && p.mv !== 'jab3' ? { A: 1 } : {}); // まだ探している間は弱斬りを続ける（三段目が出たら待つ）
 };
 const stepIns = (b, ib) => b === 1 ? [I(), ib] : [ib, I()];
 function tryRoute(s0, b, seq, k0, any){

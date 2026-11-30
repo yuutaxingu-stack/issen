@@ -23,6 +23,7 @@ canvas{display:block;touch-action:none}
 #help td{padding:2px 10px 2px 0;vertical-align:top}
 #help button{margin-top:12px;font:inherit;background:#c8372d;color:#fff;border:0;border-radius:3px;padding:6px 18px}
 #help[hidden]{display:none}
+#help #h_close{position:fixed;top:max(12px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));margin:0;width:44px;height:44px;padding:0;border-radius:50%;background:rgba(20,21,18,.9);border:1px solid rgba(239,232,214,.5);color:#efe8d6;font:400 26px/1 'Zen Kaku Gothic New',sans-serif;display:grid;place-items:center;cursor:pointer;z-index:9}
 #bar:not(.open)>*:not(#a_more){display:none}
 #bar.open{flex-wrap:wrap;white-space:normal;max-width:min(560px,calc(100vw - 32px))}
 #rot{position:fixed;inset:0;background:#141512;color:#efe8d6;display:none;place-items:center;text-align:center;font:22px 'Yuji Syuku',serif;z-index:9}
@@ -134,21 +135,21 @@ body[data-mode=vs] #a_pause{top:50%;margin-top:0;transform:translate(-50%,-50%) 
 </div></div>
 <div id="edbar" hidden><span>ボタン配置</span><span id="ed_sel" class="sel">全部の大きさ</span><button type="button" id="ed_small">小さく</button><button type="button" id="ed_big">大きく</button><button type="button" id="ed_all">全部を選ぶ</button><button type="button" id="ed_reset">元に戻す</button><button type="button" id="ed_cancel">やめる</button><button type="button" id="ed_ok" class="pri">決める</button>
   <div class="sticks"><label><input type="checkbox" id="ed_zstick">斬をスティックで</label><label><input type="checkbox" id="ed_wstick">技をスティックで</label><label><input type="checkbox" id="ed_fstick">移動スティック固定</label></div></div>
-<div id="help" hidden><div class="sheet">
+<div id="help" hidden><button type="button" id="h_close" aria-label="閉じる">×</button><div class="sheet">
   <h2>操作</h2>
   <p>勝ち方は二つ。連撃で体力を削りきるか、ガードを削って気絶させ、朱く光った「居」で居合を当てるか。</p>
   <table>
     <tr><td>左半分を押して滑らす</td><td>ゆっくり倒す＝歩く　素早く倒す＝ダッシュ（キーボードは同じ向きを二回）　上・しゃがむ（キーボードは WASD か矢印）。向きは歩いた方を向く</td></tr>
-    <tr><td>斬（J / Z）</td><td>通常技。向きなし＝弱斬り三段（当たれば・ガードされれば途中で 横・上・下の斬り や 技 に切り替えられる）　横＝横斬り　上＝上斬り　下＝下斬り。走りながら＝ダッシュ斬り。空中は 空中斬・空前・空後・空上・空下</td></tr>
+    <tr><td>斬（J / Z）</td><td>通常技。設定「斬をスティックで」をオンにすると、斬ボタンを弾いた向きの技が出る（弾かずに離すと移動の向き）。向きなし＝弱斬り三段（当たれば・ガードされれば途中で 横・上・下の斬り や 技 に切り替えられる）　横＝横斬り　上＝上斬り　下＝下斬り。走りながら＝ダッシュ斬り。空中は 空中斬・空前・空後・空上・空下</td></tr>
     <tr><td>技（U / V）</td><td>設定「技をスティックで」をオンにすると、技ボタンが小さなスティックになる（弾いた向きの技、弾かずに離すと向きなし）。刀の技。向きなし・横＝特殊技1　上＝特殊技2　下＝特殊技3（共通の刀は 飛ぶ斬撃・昇り斬り・カウンター）。昇り斬りの後は着地まで何もできない</td></tr>
     <tr><td>跳（K / X / Space）</td><td>軽く＝小跳び　長め＝大跳び　空中でもう一回　端の竹で壁蹴り</td></tr>
     <tr><td>守（L / C）</td><td>押している間シールドを張る（耐久が減るほど小さくなる）　守りながら下＝その場回避　守りながら前・後＝前方・後方回避　ダッシュ中に守＝勢いを残したシールド（0.1秒ごとに2割落ちて0.5秒で止まる。設定で前方回避にもできる）　守りながら斬＝組み打ち　空中で守＝空中回避（向きを入れると方向回避）　叩きつけられる直前＝受け身</td></tr>
     <tr><td>刀「桜華」</td><td>下＋技＝植樹。木は自分では抜けず、相手に折られるまで次は植えられない。木は相手に攻撃を7回当てるごとに 開花→満開→落花 と育つ（上の●）。満開の間は、強化した花嵐・天桜を2回当てると一気に落花（◆）。開花: 花嵐が速く・天桜が高く。満開: 花嵐が三枚、天桜のまわりに花びら、動きが1.3倍。落花: 花嵐が七枚に散る、天桜のあと降下攻撃、与えるダメージ1.4倍・動きが1.3倍。花嵐・天桜の強化は段階ごとに一度（花嵐◆・天桜◆が残り）。木は相手に斬られると折れる</td></tr>
-    <tr><td>居</td><td>相手が気絶すると守が居に変わる。当たれば一本</td></tr>
+    <tr><td>居</td><td>相手が気絶すると守が居に変わる。当たれば体力20を奪い、気絶が解けて相手はその場で倒れる（一本ではない）</td></tr>
   </table>
   <p>ボタンの置き場所と大きさは「ボタン配置」で変えられます。キーボードで二人対戦: 朱は WASD・J斬 U技 K跳 L守、藍は 矢印・テンキー1斬 4技 2跳 3守。</p>
   <p>稽古は時間切れなし。上のフレームメーターは1マス＝1コマで、緑＝発生・赤＝持続・青＝硬直・黄＝やられ／ガード硬直・白＝無敵。右の大きな数字は直前の当たりの硬直差（＋は先に動ける）。相手を「コンボ確認」にすると、一度当たった後は動けるようになった瞬間から守るので、つながっていない連撃はガードされます。</p>
-  <button type="button" id="h_close">閉じる</button>
+
 </div></div>
 <div id="netov" class="ov" hidden><div class="sheet">
   <h2 id="nv_h"></h2><p id="nv_p"></p>
@@ -164,18 +165,18 @@ body[data-mode=vs] #a_pause{top:50%;margin-top:0;transform:translate(-50%,-50%) 
 </div></div>
 <div id="rot">横向きにしてください</div>
 <script src="js/katana-image.js"></script>
-<script src="js/action/katlook-data.js?v=1795998327"></script>
-<script src="js/action/pose.js?v=1795998327"></script>
-<script src="js/action/boxes.js?v=1795998327"></script>
-<script src="js/action/sim.js?v=1795998327"></script>
-<script src="js/action/netplay.js?v=1795998327"></script>
-<script src="js/costume.js?v=1795998327"></script>
-<script src="js/action/boss-ai.js?v=1795998327"></script>
-<script src="js/action/app.js?v=1795998327"></script>
+<script src="js/action/katlook-data.js?v=1795998659"></script>
+<script src="js/action/pose.js?v=1795998659"></script>
+<script src="js/action/boxes.js?v=1795998659"></script>
+<script src="js/action/sim.js?v=1795998659"></script>
+<script src="js/action/netplay.js?v=1795998659"></script>
+<script src="js/costume.js?v=1795998659"></script>
+<script src="js/action/boss-ai.js?v=1795998659"></script>
+<script src="js/action/app.js?v=1795998659"></script>
 <script src="js/online-config.js"></script>
-<script src="js/no-link.js?v=1795998327"></script>
-<script src="js/net.js?v=1795998327"></script>
-<script src="js/action/online.js?v=1795998327"></script>
+<script src="js/no-link.js?v=1795998659"></script>
+<script src="js/net.js?v=1795998659"></script>
+<script src="js/action/online.js?v=1795998659"></script>
 <script>/* 招かれた人だけ: ログインしていなければタイトルへ（ネット対戦は online.js が確かめる） */
 (function(){var N=window.IssenNet;if(!N||!N.configured()||/[?&]match=/.test(location.search))return;N.init().then(function(){if(!N.user)location.replace('index.html');});})();</script>
 <script>document.getElementById('a_more').addEventListener('click',function(){var b=document.getElementById('bar');b.classList.toggle('open');this.textContent=b.classList.contains('open')?'閉じる':'設定';});</script>

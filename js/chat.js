@@ -302,7 +302,7 @@
         (open && mine ? '<button type="button" class="obtn" data-op="shut">しめる</button>' : '') + '</div>';
     } else if (m.kind === 'team') {
       const open = r.open && !m.deleted, canJoin = open && !mine && r.room && window.IssenTeam && IssenTeam.join;
-      body = '<div class="crec' + (open ? '' : ' shut') + '"><span class="crt">団体戦</span><span class="crl">' +
+      body = '<div class="crec cteamrec' + (open ? '' : ' shut') + '"><span class="crt">団体戦</span><span class="crl">' +
         esc([RULE[r.rule] || '', r.n ? r.n + '人' : '', m.body || '参陣を募る'].filter(Boolean).join('・')) + (open ? '' : '　しめ切り') + '</span>' +
         (canJoin ? '<button type="button" class="obtn pri" data-team="' + esc(r.room) + '">参陣</button>' : '') + '</div>';
     } else {

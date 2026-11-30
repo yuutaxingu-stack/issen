@@ -112,3 +112,37 @@
 .rscope button.on{opacity:1;}
 .rscope button.on::before{background:#e8c35a;border-color:#e8c35a;}
 .rscope button:focus-visible{outline:2px solid #a8322a;outline-offset:3px;}
+
+/* ---------- オンラインと寄合を一つに（神様だけ先に・js/online-hub.js） ---------- */
+body.ohubgod #m_chat{display:none!important;}
+.ohprep{margin-left:auto;}
+#o_hub{display:flex;flex-direction:column;gap:6px;}
+.ohbig{display:flex;gap:8px;}
+.ohb{flex:1;font-family:var(--display);font-size:17px;letter-spacing:.24em;padding:9px 6px;border-radius:4px;border:1px solid rgba(233,226,207,.35);background:none;color:#e9e2cf;cursor:pointer;}
+.ohb.pri{background:#a8322a;border-color:#a8322a;color:#f6efe0;}
+.ohb:disabled{opacity:.35;cursor:default;}
+.ohh{display:flex;align-items:center;gap:10px;margin-top:4px;font-size:11px;letter-spacing:.18em;opacity:.85;}
+.ohh .ohk{opacity:.6;} .ohh #oh_cnt{opacity:.55;letter-spacing:.08em;} .ohh .obtn{margin-left:auto;padding:4px 10px;font-size:12px;}
+body.ojoin #online{right:56%;border-right:1px solid rgba(233,226,207,.12);}
+body.ojoin #chat{left:44%;}
+body.ojoin.onochat #online{right:0;}
+body.ojoin #online .gwrap{max-width:none;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:14px;}
+body.ojoin #chat .cwrap{max-width:none;padding-left:14px;}
+body.ojoin #chat .gtop{display:none;}
+body.ojoin #online .otitle{text-align:left;flex:none;margin-left:10px;}
+body.ojoin #online .ome, body.ojoin #o_god, body.ojoin #o_fform, body.ojoin #o_fmsg, body.ojoin #o_out, body.ojoin #o_outh,
+body.ojoin #online .gnote, body.ojoin #o_list [data-act="del"], body.ojoin #o_main > h3:not(#o_inh){display:none;}
+body.ojoin.oprep #online .ome, body.ojoin.oprep #o_god:not([hidden]), body.ojoin.oprep #online .gnote{display:flex;}
+body.ojoin.oprep #online .gnote{display:block;}
+body.ojoin.oprep #o_list [data-act="del"]{display:inline-block;}
+body.ojoin.oprep #o_out{display:flex;}
+body.ojoin.oprep #o_outh:not([hidden]){display:block;}
+body.ojoin.oprep #o_god:not([hidden]){display:block;}
+body.ojoin.oadd #o_fform{display:flex;} body.ojoin.oadd #o_fmsg{display:block;}
+body.ojoin.oprep #o_hub{display:none;}
+body.ojoin #o_list li{gap:6px;padding:7px 0;}
+body.ojoin #o_list .onm{font-size:16px;min-width:0;flex:1 1 auto;}
+body.ojoin #o_list .ost{display:none;}
+body.ojoin #o_list .obtn{padding:6px 9px;font-size:12.5px;}
+@media (max-width:900px){ body.ojoin #o_list .obtn{padding:6px 7px;font-size:12px;} }
+body.ojoin #online .gtop .gback{white-space:nowrap;padding-left:10px;padding-right:10px;}

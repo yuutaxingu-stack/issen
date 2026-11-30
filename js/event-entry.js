@@ -19,9 +19,9 @@
       `<p class="evp-f">いまの羽　<b>${PREP.feathers}</b></p><button type="button" data-x>閉じる</button></div>`;
     m.hidden = false; e.stopPropagation();
   };
-  async function check(){
-    const u = N.user ? N.user.id : null; if (u === who) return; who = u;
-    btn.hidden = true; if (!u || !N.sb) return;
+  async function check(force){
+    const u = N.user ? N.user.id : null; if (u === who && force !== true) return; who = u;
+    if (force !== true) btn.hidden = true; if (!u || !N.sb) { btn.hidden = true; return; }
     try {
       const { data, error } = await N.sb.rpc('event_state', { p_ev: 'yata' });
       if (error || !data || !data.visible || who !== u) return;
@@ -50,5 +50,9 @@
     return true;
   }
   if (!place()) { const t = setInterval(() => { if (place()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 10000); }
+  // 羽が増えたら札の数を直す（勝った直後、新・一閃から戻ったとき、アプリに戻ったとき）
+  window.addEventListener('issen-feather', () => check(true));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && who) check(true); });
+  window.addEventListener('pageshow', e => { if (e.persisted && who) check(true); });
   N.on(check); N.on(checkCos); if (N.ready) { check(); checkCos(); }
 })();

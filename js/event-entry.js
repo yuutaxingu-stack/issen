@@ -28,5 +28,14 @@
       cb.hidden = false; if (!data.open) document.getElementById('m_costume_s').textContent = '公開前（神様だけ）';
     } catch (e) {}
   }
+  // 2026-11-30 ユーザー指示: 八咫降臨の札はメニューの列ではなく、左上の「名・文・告」（名乗り・文箱・お知らせ）の下に置く
+  function place(){
+    const pc = document.getElementById('pf_corner'); if (!pc) return false;
+    let box = document.getElementById('ev_corner');
+    if (!box) { box = document.createElement('div'); box.id = 'ev_corner'; pc.after(box); box.appendChild(btn);
+      const sync = () => { box.hidden = pc.hidden; }; sync(); new MutationObserver(sync).observe(pc, { attributes: true, attributeFilter: ['hidden'] }); }
+    return true;
+  }
+  if (!place()) { const t = setInterval(() => { if (place()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 10000); }
   N.on(check); N.on(checkCos); if (N.ready) { check(); checkCos(); }
 })();

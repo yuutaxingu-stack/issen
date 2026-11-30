@@ -114,7 +114,7 @@
 .rscope button:focus-visible{outline:2px solid #a8322a;outline-offset:3px;}
 
 /* ---------- オンラインと寄合を一つに（神様だけ先に・js/online-hub.js） ---------- */
-body.ohubgod #m_chat{display:none!important;}
+body.ohubgod #m_chat, body.ohubgod #m_team{display:none!important;}
 .ohprep{margin-left:auto;}
 #o_hub{display:flex;flex-direction:column;gap:6px;}
 .ohbig{display:flex;gap:8px;}

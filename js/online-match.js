@@ -237,6 +237,6 @@
   // 対戦中のひとこと（相手にだけ届く。保存しない）
   M.say = function(t){ const st = M.active; if (st && st.started && !st.ended) send(st, { k: 'say', t: String(t).slice(0, 30) }); };
   // 新・一閃の試合は、新・一閃のページで戦う
-  N.onMatch = (id, me, game) => { if (game === 'action') { N.setStatus('playing'); location.href = 'action.html?match=' + encodeURIComponent(id) + '&me=' + me; } else M.start(id, me); };
+  N.onMatch = (id, me, game) => { if (game === 'action') { N.setStatus('playing'); location.href = 'action.html?match=' + encodeURIComponent(id) + '&me=' + me + '&r=' + Date.now().toString(36); } else M.start(id, me); };
   window.IssenMatch = M;
 })();

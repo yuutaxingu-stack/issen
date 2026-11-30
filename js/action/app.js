@@ -1633,7 +1633,7 @@ const $ = id => document.getElementById(id);
 // タイトルの「新・一閃」「二人戦」から来たときは、新・一閃のメニューではなくタイトルへ戻す
 const FROM_TITLE = /[?&]m=(cpu|train|vs)\b/.test(location.search);
 function showMenu(on){
-  if (on && FROM_TITLE) { location.href = 'index.html'; return; }
+  if (on && FROM_TITLE) { location.href = 'index.html?r=' + Date.now().toString(36); return; }
   $('menu').hidden = !on;
   if (on) { GAME.mode = 'menu'; document.body.dataset.mode = 'menu'; $('mn_best').textContent = GAME.best ? `最高 ${GAME.best}人抜き` : '一本勝負で勝ち抜く'; }
 }

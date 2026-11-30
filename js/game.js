@@ -1328,9 +1328,12 @@ document.getElementById('m_cpu').addEventListener('click',()=>{ ensureAudio(); s
 document.getElementById('m_vs').addEventListener('click',()=>{ ensureAudio(); startMatch('vs'); });
 /* 遊ぶボタンの統合（神様だけ先に）: 一閃 / 新・一閃（CPU戦・稽古）/ 二人戦（一閃・新・一閃） */
 const pickEl=document.getElementById('m_pick');
+// 別のページへ行くときは毎回ちがう印（r=）を付けて、端末に残った古いページではなく最新を読む
+function goPage(u){ location.href=u+(u.indexOf('?')<0?'?':'&')+'r='+Date.now().toString(36); }
+window.IssenGo=goPage;
 const PICKS={
-  new:[['CPU戦','一本勝負で勝ち抜く',()=>{location.href='action.html?m=cpu';}],['稽古','技とフレームの確かめ',()=>{location.href='action.html?m=train';}]],
-  two:[['一閃','居合と見切りの果たし合い',()=>{ensureAudio();startMatch('vs');}],['新・一閃','動いて斬り合う',()=>{location.href='action.html?m=vs';}]]
+  new:[['CPU戦','一本勝負で勝ち抜く',()=>{goPage('action.html?m=cpu');}],['稽古','技とフレームの確かめ',()=>{goPage('action.html?m=train');}]],
+  two:[['一閃','居合と見切りの果たし合い',()=>{ensureAudio();startMatch('vs');}],['新・一閃','動いて斬り合う',()=>{goPage('action.html?m=vs');}]]
 };
 function setPlayMenu(on){
   ['m_issen','m_new','m_two'].forEach(id=>{document.getElementById(id).hidden=!on;});

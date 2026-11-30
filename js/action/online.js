@@ -27,7 +27,7 @@
     $('nv_h').textContent = title; $('nv_p').textContent = text || '';
     $('nv_back').hidden = !back;
   }
-  function home(){ location.href = 'index.html'; }
+  function home(){ location.href = 'index.html?r=' + Date.now().toString(36); }
   $('nv_back').onclick = home;
 
   cover('対戦の準備中', 'ログインを確かめています…');

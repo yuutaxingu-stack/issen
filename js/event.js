@@ -149,7 +149,7 @@ document.addEventListener('click', async e => {
     catch (x) { msg(N.jp(x), true); }
     return;
   }
-  if (b.dataset.boss && b.tagName === 'BUTTON' && !b.classList.contains('fig')) { location.href = 'action.html?m=boss&t=' + encodeURIComponent(b.dataset.boss); return; }
+  if (b.dataset.boss && b.tagName === 'BUTTON' && !b.classList.contains('fig')) { location.href = 'action.html?m=boss&t=' + encodeURIComponent(b.dataset.boss) + '&r=' + Date.now().toString(36); return; }
   if (b.dataset.god) {
     try { S = await rpc('god_event_feathers', { p_ev: EV, p_n: b.dataset.god === 'add' ? 500 : 0, p_reset: b.dataset.god === 'reset' }); render(); msg(b.dataset.god === 'add' ? '羽を500足しました' : '進みを消しました'); }
     catch (x) { msg(N.jp(x), true); }

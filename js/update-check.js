@@ -7,7 +7,15 @@
    ===================================================================== */
 (function(){
   if (!/^https?:$/.test(location.protocol)) return;
-  const FILES = ['index.html', 'js/game.js', 'js/profile.js', 'css/style.css', 'js/online-ui.js'];
+  const PAGE = location.pathname.split('/').pop() || 'index.html';
+  const FILES = PAGE === 'action.html' ? ['action.html', 'js/action/app.js', 'js/action/sim.js', 'js/action/pose.js']
+    : PAGE === 'index.html' ? ['index.html', 'js/game.js', 'js/profile.js', 'css/style.css', 'js/online-ui.js'] : [PAGE];
+  // ページの行き来（a のリンク）は毎回ちがう印を付けて、端末に残った古いページを使わない
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+    const h = a.getAttribute('href'); if (!/^(index|action|event|costume)\.html(\?|#|$)/.test(h)) return;
+    e.preventDefault(); location.href = h + (h.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now().toString(36);
+  }, true);
   const EVERY = 3 * 60 * 1000;
   let base = null, fresh = false, busy = false;
 
@@ -54,6 +62,8 @@
     // しばらく離れていて、戻ってきたらタイトルにいる → そのまま新しい版に
     if (fresh && atTitle()) location.reload();
   });
+  // Safari の「戻る」で古いページがそのまま出たときも確かめ直す
+  window.addEventListener('pageshow', e => { if (e.persisted) check().then(() => { if (fresh && atTitle()) location.reload(); }); });
   setTimeout(check, 1500);
   setInterval(check, EVERY);
   window.IssenUpdate = { check, state: () => ({ base, fresh }) };

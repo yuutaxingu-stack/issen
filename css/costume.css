@@ -25,3 +25,7 @@ body.cos{background:radial-gradient(ellipse at 50% 18%,#2a2630 0%,#141217 55%,#0
 .cgrid button.not canvas{opacity:.5}
 .cgrid .tg{position:absolute;top:4px;left:4px;margin:0}
 @media (max-width:420px){.stage{grid-template-columns:130px 1fr}.cgrid{grid-template-columns:repeat(3,1fr)}}
+
+/* ロッカーの中（?embed=1） */
+body.embed .top .back, body.embed #closed .go{display:none;}
+body.embed .top{justify-content:flex-end;}

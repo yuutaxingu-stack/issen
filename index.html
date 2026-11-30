@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/chat.css">
 <link rel="stylesheet" href="css/profile.css">
 <link rel="stylesheet" href="css/zukan.css">
+<link rel="stylesheet" href="css/locker.css">
 </head>
 <body>
 
@@ -28,8 +29,9 @@
     <button type="button" id="m_vs" class="mb"><span class="mk">二人対戦</span><span class="ms">向かい合って一台で</span></button>
     <button type="button" id="m_action" class="mb" onclick="(window.IssenGo||function(u){location.href=u})('action.html')"><span class="mk">新・一閃</span><span class="ms">動いて斬り合う</span></button>
     <button type="button" id="m_event" class="mb ev" hidden onclick="(window.IssenGo||function(u){location.href=u})('event.html')"><span class="mk">八咫降臨</span><span class="ms" id="m_event_s">イベント</span></button>
-    <button type="button" id="m_gacha" class="mb"><span class="mk">刀ガチャ</span><span class="ms">銭で引く</span></button>
+    <button type="button" id="m_gacha" class="mb"><span class="mk">ガチャ</span><span class="ms">銭で引く</span></button>
     <button type="button" id="m_costume" class="mb" hidden onclick="(window.IssenGo||function(u){location.href=u})('costume.html')"><span class="mk">衣装</span><span class="ms" id="m_costume_s">着替える・買う</span></button>
+    <button type="button" id="m_locker" class="mb" hidden><span class="mk">ロッカー</span><span class="ms">刀帳と衣装</span></button>
     <button type="button" id="m_book" class="mb"><span class="mk">刀帳</span><span class="ms">集めた刀・玉鋼で鍛える</span></button>
     <button type="button" id="m_zukan" class="mb"><span class="mk">図鑑</span><span class="ms">決着と二つ名の条件</span></button>
     <button type="button" id="m_online" class="mb"><span class="mk">オンライン</span><span class="ms" id="m_online_s">フレンドと対戦</span></button>
@@ -42,7 +44,7 @@
   <div class="gwrap">
     <div class="gtop">
       <button type="button" id="g_back" class="gback">戻る</button>
-      <div class="gtabs" role="tablist"><button type="button" data-tab="pull" class="on">刀ガチャ</button><button type="button" data-tab="book">刀帳</button></div>
+      <div class="gtabs" role="tablist"><button type="button" data-tab="pull" class="on">ガチャ</button><button type="button" data-tab="book">刀帳</button></div>
       <div class="gcoin"><span><b id="g_coins">0</b> 銭</span><span class="gst"><b id="g_steel">0</b> 玉鋼</span></div>
     </div>
     <section id="g_pull">
@@ -139,7 +141,7 @@
     </div>
     <p class="oerr" id="o_err"></p>
     <section id="o_wait" hidden><p class="gnote">つないでいます…</p></section>
-    <section id="o_off" hidden><p class="gnote">オンライン対戦は準備中です。CPU戦・二人対戦・刀ガチャはいつも通り遊べます。</p></section>
+    <section id="o_off" hidden><p class="gnote">オンライン対戦は準備中です。CPU戦・二人対戦・ガチャはいつも通り遊べます。</p></section>
     <section id="o_auth" hidden>
       <p class="ogate" id="o_gate" hidden>一閃は、招かれた人だけが遊べます。<br>ログインするか、「はじめて」から招待コードで登録してください。</p>
       <div class="gtabs otabs"><button type="button" data-tab="in" class="on">ログイン</button><button type="button" data-tab="up">はじめて</button></div>
@@ -199,6 +201,17 @@
     <p class="gnote" id="r_note"></p>
   </div>
 </div>
+<div id="locker" hidden>
+  <div class="gwrap">
+    <div class="gtop">
+      <button type="button" id="l_back" class="gback">戻る</button>
+      <div class="otitle">ロッカー</div>
+      <span class="ospacer"></span>
+    </div>
+    <div class="gtabs ltabs" role="tablist"><button type="button" data-tab="kat" class="on">刀帳</button><button type="button" data-tab="cos">衣装</button></div>
+    <div id="l_cos" hidden><iframe id="l_frame" title="衣装"></iframe></div>
+  </div>
+</div>
 <div id="zukan" hidden>
   <div class="gwrap">
     <div class="gtop">
@@ -206,7 +219,7 @@
       <div class="otitle">図鑑</div>
       <span class="ospacer"></span>
     </div>
-    <div class="gtabs ztabs" role="tablist"><button type="button" data-tab="kat" id="z_tabkat" hidden>刀</button><button type="button" data-tab="fin" class="on">決着</button><button type="button" data-tab="title">二つ名</button><button type="button" data-tab="plate">背景の札</button></div>
+    <div class="gtabs ztabs" role="tablist"><button type="button" data-tab="fin" class="on">決着</button><button type="button" data-tab="title">二つ名</button><button type="button" data-tab="plate">背景の札</button></div>
     <div id="z_body"></div>
   </div>
 </div>
@@ -269,6 +282,7 @@
 <script src="js/online-hub.js"></script>
 <script src="js/profile.js"></script>
 <script src="js/zukan.js"></script>
+<script src="js/locker.js"></script>
 <script src="js/event-entry.js"></script>
 <script src="js/update-check.js?v=2"></script>
 </body>

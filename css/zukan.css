@@ -53,6 +53,3 @@
 #zukan .gnote{margin-top:10px;}
 @media (max-width:420px){.zlist li{grid-template-columns:1fr auto;}.zlist li .zcond{grid-column:1 / -1;grid-row:2;}}
 
-/* 図鑑と刀帳を一つに（まず神様だけ）: 刀帳の一覧を図鑑の「刀」の頁へ。タイトルの刀帳ボタンは隠す */
-body.zmerge #m_book{display:none!important;}
-#zukan #g_book{margin-top:6px;}

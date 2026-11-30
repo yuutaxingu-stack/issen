@@ -1305,7 +1305,7 @@ window.addEventListener('keydown',e=>{
   else if(k&&(k[0]===0||G.mode==='vs')){ ensureAudio(); press(k[0],k[1]); }
   else if(e.key==='Enter'||e.key===' '){ e.preventDefault(); advance(); }
 });
-document.addEventListener('touchmove',e=>{ if(!e.target.closest('#panel')&&!e.target.closest('#gacha')&&!e.target.closest('#online')&&!e.target.closest('#rank')&&!e.target.closest('#team')&&!e.target.closest('#pf')&&!e.target.closest('#zukan')&&!e.target.closest('#pf_pop')) e.preventDefault(); },{passive:false});
+document.addEventListener('touchmove',e=>{ if(!e.target.closest('#panel')&&!e.target.closest('#gacha')&&!e.target.closest('#online')&&!e.target.closest('#rank')&&!e.target.closest('#team')&&!e.target.closest('#pf')&&!e.target.closest('#zukan')&&!e.target.closest('#locker')&&!e.target.closest('#pf_pop')) e.preventDefault(); },{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('dblclick',e=>e.preventDefault());
 
@@ -1433,7 +1433,7 @@ function openBoxForAll(b,btn){
     e=>{ btn.disabled=false; delete btn.dataset.ask; btn.classList.remove('ask'); btn.textContent=b.mei+'を全員に公開'; if(window.IssenNet&&IssenNet.toast) IssenNet.toast(e.message,5000); });
 }
 function gachaFor(id){ const b=liveBoxes().find(x=>x.pick===id); if(!b) return false; openGacha('pull'); GA.box=b; refreshCoins(); return true; }
-/* 刀帳を図鑑の中でも見せる（神様だけ先に、図鑑と刀帳を一つに）: 刀帳の一覧と刀の札をその画面へ移す */
+/* 刀帳をロッカー（刀帳＋衣装、神様だけ先に）の中でも見せる: 刀帳の一覧と刀の札をその画面へ移す */
 const BOOK_HOME=document.querySelector('#gacha .gwrap');
 function bookTo(el){ const b=document.getElementById('g_book'), d=document.getElementById('g_detail'); if(b.parentNode!==el){ el.appendChild(b); el.appendChild(d); } }
 window.IssenBook={ showIn(el){ bookTo(el); document.getElementById('g_book').hidden=false; renderBook(); }, hide(){ document.getElementById('g_book').hidden=true; document.getElementById('g_detail').hidden=true; zetsuStage(null); } };
@@ -1977,7 +1977,7 @@ function doForge(){
   if(FORGEARM===0){ FORGEARM=1; forgeLabel(); setTimeout(()=>{ if(FORGEARM===1&&DETAIL===k){ FORGEARM=0; forgeLabel(); } },3000); return; }
   if(FORGEARM!==1) return;
   ensureAudio();
-  const go=()=>{ document.getElementById('g_detail').hidden=true; FORGEARM=0; if(document.getElementById('g_book').parentNode!==BOOK_HOME){ if(window.IssenZukan) IssenZukan.close(); openGacha('pull'); } setTab('pull'); startDraw([{k,isNew:true,steel:0}],0,true); };
+  const go=()=>{ document.getElementById('g_detail').hidden=true; FORGEARM=0; if(document.getElementById('g_book').parentNode!==BOOK_HOME){ if(window.IssenLocker) IssenLocker.close(); openGacha('pull'); } setTab('pull'); startDraw([{k,isNew:true,steel:0}],0,true); };
   if(ACCT){ FORGEARM=2; forgeLabel();
     ACCT.forge(k.id).then(()=>{ if(DETAIL===k) go(); else FORGEARM=0; }, e=>{ FORGEARM=0; if(DETAIL===k) forgeLabel(e.message); });
     return; }

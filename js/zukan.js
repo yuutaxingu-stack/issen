@@ -79,7 +79,7 @@
   }
 
   function open(){ el.hidden = false; el.scrollTop = 0; render(); load(); }
-  function close(){ el.hidden = true; if (window.IssenBook) IssenBook.hide(); }
+  function close(){ el.hidden = true; }
   $('m_zukan').addEventListener('click', open);
   $('z_back').addEventListener('click', close);
   el.querySelectorAll('.ztabs button').forEach(b => b.addEventListener('click', () => {
@@ -168,22 +168,10 @@
 
   function render(){
     if (el.hidden) return;
-    const god = merged();
-    $('z_tabkat').hidden = !god;
-    if (tab === 'kat' && !god) tab = 'fin';
+    if (tab === 'kat') tab = 'fin';
     el.querySelectorAll('.ztabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    $('z_body').hidden = tab === 'kat';
-    if (window.IssenBook) { if (tab === 'kat') IssenBook.showIn(el.querySelector('.gwrap')); else IssenBook.hide(); }
-    if (tab === 'kat') return;
     $('z_body').innerHTML = tab === 'title' ? titlesHtml() : tab === 'plate' ? platesHtml() : finHtml();
   }
-  // 図鑑と刀帳を一つに（まず神様だけ）: 「刀」の頁で刀帳を見せ、タイトルの刀帳ボタンは隠す（css/zukan.css の body.zmerge）
-  function merged(){ return !!(N && N.isGod && N.isGod()); }
-  function syncMerge(){
-    const on = merged(); document.body.classList.toggle('zmerge', on);
-    const s = $('m_zukan') && $('m_zukan').querySelector('.ms'); if (s) s.textContent = on ? '刀・決着・二つ名・背景の札' : '決着と二つ名の条件';
-  }
-  if (N && N.on) N.on(syncMerge); setInterval(syncMerge, 1500);
   let who = null;
   if (N && N.on) N.on(() => { const u = N.user ? N.user.id : null; if (u !== who) { who = u; data = null; err = ''; if (!el.hidden) load(); } });
   window.IssenZukan = { open, close };

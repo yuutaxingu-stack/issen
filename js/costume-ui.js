@@ -74,5 +74,5 @@ async function load(){
 function show(t){ $('loading').hidden = true; $('c_text').textContent = t; $('closed').hidden = false; }
 requestAnimationFrame(tick);
 if (!N || !N.configured()) show('通信の設定がありません');
-else N.init().then(() => { if (!N.user) { location.replace('index.html'); return; } load(); });
+else N.init().then(() => { if (!N.user) { if (document.body.classList.contains('embed')) { $('loading').hidden = true; $('c_text').textContent = 'ログインすると衣装を見られます'; $('closed').hidden = false; } else location.replace('index.html'); return; } load(); });
 })();

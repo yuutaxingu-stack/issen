@@ -69,10 +69,11 @@ function defaultPos(id, w, h, r){
 function layoutPad(pd, w, h){
   const r = clamp(Math.min(w, h) * 0.085, 30, 54), sc = BLAY && BLAY.s ? BLAY.s : 1;
   pd.BTN = BDEF.map(([id, label, k]) => { const d = defaultPos(id, w, h, r), q = BLAY && BLAY[id];
-    return { id, label, x: q ? q[0] * w : d[0], y: q ? q[1] * h : d[1], r: r * k * sc }; });
-  const m = BLAY && BLAY.M; pd.FS = { x: m ? m[0] * w : r * 2.6, y: m ? m[1] * h : h - r * 2.3 }; // 固定の移動スティックの場所
+    return { id, label, x: q ? q[0] * w : d[0], y: q ? q[1] * h : d[1], r: r * k * sc * bz(id) }; });
+  const m = BLAY && BLAY.M; pd.FS = { x: m ? m[0] * w : r * 2.6, y: m ? m[1] * h : h - r * 2.3, z: bz('M') }; // 固定の移動スティックの場所と大きさ
   pd.w = w; pd.h = h;
 }
+function bz(id){ return BLAY && BLAY.z && BLAY.z[id] || 1; } // ボタンごとの大きさ（全体の大きさに掛ける）
 function inBtn(pd, x, y){ for (const b of pd.BTN) { const dx = x - b.x, dy = y - b.y; if (dx * dx + dy * dy <= (b.r * 1.25) ** 2) return b.id; } return null; }
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); cv.setPointerCapture(e.pointerId);
@@ -80,13 +81,13 @@ cv.addEventListener('pointerdown', e => {
   const at = viewAt(e.clientX, e.clientY); if (!at) return;
   const pd = at.v.pad, x = at.x, y = at.y;
   const b = inBtn(pd, x, y);
-  if (EDIT && OPT.fixStick && !b && Math.hypot(x - pd.FS.x, y - pd.FS.y) < 70) { EDIT.sel = 'M'; OWN[e.pointerId] = { v: at.v, r: 'E', id: 'M', dx: x - pd.FS.x, dy: y - pd.FS.y }; return; }
-  if (EDIT) { if (b) { EDIT.sel = b; OWN[e.pointerId] = { v: at.v, r: 'E', id: b, dx: x - pd.BTN.find(q => q.id === b).x, dy: y - pd.BTN.find(q => q.id === b).y }; } return; }
+  if (EDIT && OPT.fixStick && !b && Math.hypot(x - pd.FS.x, y - pd.FS.y) < 70 * pd.FS.z) { EDIT.sel = 'M'; edSel(); OWN[e.pointerId] = { v: at.v, r: 'E', id: 'M', dx: x - pd.FS.x, dy: y - pd.FS.y }; return; }
+  if (EDIT) { if (b) { EDIT.sel = b; edSel(); OWN[e.pointerId] = { v: at.v, r: 'E', id: b, dx: x - pd.BTN.find(q => q.id === b).x, dy: y - pd.BTN.find(q => q.id === b).y }; } else edAll(); return; }
   if (b === 'N' && OPT.zanStick) { const q = pd.BTN.find(z => z.id === 'N'); pd.zs = { ox: q.x, oy: q.y, x, y, fired: false }; OWN[e.pointerId] = { v: at.v, r: 'Z' }; return; } // 斬スティック
   if (b === 'A' && OPT.wazaStick) { const q = pd.BTN.find(z => z.id === 'A'); pd.wz = { ox: q.x, oy: q.y, x, y, fired: false }; OWN[e.pointerId] = { v: at.v, r: 'W' }; return; }
   if (b) { pd.btn[b] = true; OWN[e.pointerId] = { v: at.v, r: b }; return; }
   if (x < at.v.w * 0.5 && !pd.stick) {
-    if (OPT.fixStick) { if (Math.hypot(x - pd.FS.x, y - pd.FS.y) > 120) return; pd.stick = { id: e.pointerId, ox: pd.FS.x, oy: pd.FS.y, x, y }; } // 固定: 輪の近くを押すと、輪の中心から指の向きへ
+    if (OPT.fixStick) { if (Math.hypot(x - pd.FS.x, y - pd.FS.y) > 120 * pd.FS.z) return; pd.stick = { id: e.pointerId, ox: pd.FS.x, oy: pd.FS.y, x, y }; } // 固定: 輪の近くを押すと、輪の中心から指の向きへ
     else pd.stick = { id: e.pointerId, ox: x, oy: y, x, y };
     OWN[e.pointerId] = { v: at.v, r: 'S' }; }
 }, { passive: false });
@@ -1369,7 +1370,7 @@ function frameTop(){ const b = document.getElementById('bar'); let y = 126;
   if (b) { const r = b.getBoundingClientRect(); if (r.height) y = Math.max(y, Math.round(r.bottom) + 30); } // 隠れていると高さ0
   return y; }
 function drawFrames(){
-  if (!OPT.frames || GAME.mode !== 'train') return;
+  if (!OPT.frames || GAME.mode !== 'train' || EDIT) return; // ボタン配置の間は出さない
   const m = hudM(), p = sim.p[0];
   // 上の段: 技の数字（発生・持続・硬直・全体）と、直前の当たりの硬直差
   const L = FX.last, mvId = p.st === 'atk' ? p.mv : FM.mv, mv = mvId && MV[mvId];
@@ -1421,12 +1422,12 @@ function drawPad(v){
   if ((GAME.mode === 'cpu' || GAME.mode === 'boss') && me !== 0) return;
   const stunO = sim.p[1 - me].st === 'stun';
   if (pd.stick) {
-    cx.strokeStyle = 'rgba(20,21,18,.35)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(pd.stick.ox, pd.stick.oy, 46, 0, Math.PI * 2); cx.stroke();
+    cx.strokeStyle = 'rgba(20,21,18,.35)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(pd.stick.ox, pd.stick.oy, OPT.fixStick ? 46 * pd.FS.z : 46, 0, Math.PI * 2); cx.stroke();
     const dx = pd.stick.x - pd.stick.ox, dy = pd.stick.y - pd.stick.oy, d = Math.hypot(dx, dy), k = d > 46 ? 46 / d : 1;
     cx.fillStyle = 'rgba(20,21,18,.4)'; cx.beginPath(); cx.arc(pd.stick.ox + dx * k, pd.stick.oy + dy * k, 20, 0, Math.PI * 2); cx.fill();
   } else if (OPT.fixStick) {
-    cx.strokeStyle = EDIT && EDIT.sel === 'M' ? 'rgba(179,20,42,.7)' : 'rgba(20,21,18,.3)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(pd.FS.x, pd.FS.y, 46, 0, Math.PI * 2); cx.stroke();
-    cx.fillStyle = 'rgba(20,21,18,.22)'; cx.beginPath(); cx.arc(pd.FS.x, pd.FS.y, 20, 0, Math.PI * 2); cx.fill();
+    cx.strokeStyle = EDIT && EDIT.sel === 'M' ? 'rgba(179,20,42,.7)' : 'rgba(20,21,18,.3)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(pd.FS.x, pd.FS.y, 46 * pd.FS.z, 0, Math.PI * 2); cx.stroke();
+    cx.fillStyle = 'rgba(20,21,18,.22)'; cx.beginPath(); cx.arc(pd.FS.x, pd.FS.y, 20 * pd.FS.z, 0, Math.PI * 2); cx.fill();
   } else if (matchMedia('(pointer: coarse)').matches) {
     cx.fillStyle = 'rgba(20,21,18,.4)'; cx.font = `500 11px ${UIF}`; cx.textAlign = 'center'; cx.fillText('左半分を押して動かす', W * 0.22, H - 22);
   }
@@ -1448,7 +1449,7 @@ function drawPad(v){
     if (EDIT) { cx.setLineDash([6, 5]); cx.strokeStyle = EDIT.sel === b.id ? '#c8372d' : 'rgba(20,21,18,.6)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(b.x, b.y, b.r * 1.25, 0, Math.PI * 2); cx.stroke(); cx.setLineDash([]); }
   }
   if (EDIT) { cx.fillStyle = 'rgba(20,21,18,.55)'; cx.fillRect(0, 0, W * 0.5, H); cx.fillStyle = PALE; cx.font = `600 15px ${UIF}`; cx.textAlign = 'center';
-    cx.fillText('左半分は移動（どこを押しても動ける）', W * 0.25, H * 0.5); cx.fillText('ボタンを指で動かして置き場所を決める', W * 0.25, H * 0.5 + 24); }
+    cx.fillText(OPT.fixStick ? '左下の輪で移動（輪も動かせる）' : '左半分は移動（どこを押しても動ける）', W * 0.25, H * 0.5); cx.fillText('ボタンを指で動かして置き場所を決める', W * 0.25, H * 0.5 + 24); cx.font = `500 13px ${UIF}`; cx.fillText('触ったボタンだけ大きさを変えられる（空いた所で全部）', W * 0.25, H * 0.5 + 48); }
 }
 function readKeyFor(pi, id){ const km = keyMap(pi); return !!km && !!km[id] && km[id].some(c => key[c]); }
 
@@ -1601,12 +1602,12 @@ function setupBar(){
   const bx = document.getElementById('a_boxes'); bx.checked = OPT.boxes; bx.addEventListener('change', () => { OPT.boxes = bx.checked; saveOpt(); });
   for (const id of ['a_droll', 'mn_droll']) { const el = document.getElementById(id); el.checked = !!OPT.dashRoll;
     el.addEventListener('change', () => { OPT.dashRoll = el.checked; saveOpt(); ['a_droll', 'mn_droll'].forEach(q => { document.getElementById(q).checked = OPT.dashRoll; }); for (const p of sim.p) if (GAME.mode === 'train' || GAME.mode === 'vs' || p.i === 0) p.dashRoll = OPT.dashRoll; el.blur(); }); }
-  for (const id of ['a_fstick', 'mn_fstick']) { const el = document.getElementById(id); el.checked = !!OPT.fixStick;
-    el.addEventListener('change', () => { OPT.fixStick = el.checked; saveOpt(); ['a_fstick', 'mn_fstick'].forEach(q => { document.getElementById(q).checked = OPT.fixStick; }); el.blur(); }); }
-  for (const id of ['a_zstick', 'mn_zstick']) { const el = document.getElementById(id); el.checked = !!OPT.zanStick;
-    el.addEventListener('change', () => { OPT.zanStick = el.checked; saveOpt(); ['a_zstick', 'mn_zstick'].forEach(q => { document.getElementById(q).checked = OPT.zanStick; }); el.blur(); }); }
-  for (const id of ['a_wstick', 'mn_wstick']) { const el = document.getElementById(id); el.checked = !!OPT.wazaStick;
-    el.addEventListener('change', () => { OPT.wazaStick = el.checked; saveOpt(); ['a_wstick', 'mn_wstick'].forEach(q => { document.getElementById(q).checked = OPT.wazaStick; }); el.blur(); }); }
+  for (const id of ['a_fstick', 'mn_fstick', 'ed_fstick']) { const el = document.getElementById(id); el.checked = !!OPT.fixStick;
+    el.addEventListener('change', () => { OPT.fixStick = el.checked; saveOpt(); ['a_fstick', 'mn_fstick', 'ed_fstick'].forEach(q => { document.getElementById(q).checked = OPT.fixStick; }); el.blur(); }); }
+  for (const id of ['a_zstick', 'mn_zstick', 'ed_zstick']) { const el = document.getElementById(id); el.checked = !!OPT.zanStick;
+    el.addEventListener('change', () => { OPT.zanStick = el.checked; saveOpt(); ['a_zstick', 'mn_zstick', 'ed_zstick'].forEach(q => { document.getElementById(q).checked = OPT.zanStick; }); el.blur(); }); }
+  for (const id of ['a_wstick', 'mn_wstick', 'ed_wstick']) { const el = document.getElementById(id); el.checked = !!OPT.wazaStick;
+    el.addEventListener('change', () => { OPT.wazaStick = el.checked; saveOpt(); ['a_wstick', 'mn_wstick', 'ed_wstick'].forEach(q => { document.getElementById(q).checked = OPT.wazaStick; }); el.blur(); }); }
   const rf = document.getElementById('a_refill'); rf.checked = OPT.refill; rf.addEventListener('change', () => { OPT.refill = rf.checked; saveOpt(); });
   document.getElementById('a_reset').addEventListener('click', e => { resetRound(); e.target.blur(); });
   document.getElementById('a_help').addEventListener('click', () => { document.getElementById('help').hidden = false; });
@@ -1617,10 +1618,17 @@ function setupBar(){
 let PAUSED = false;
 /* ボタン配置: 稽古の場面を止めて、ボタンを指で動かす。大きさも変えられる */
 let EDIT = null;
-function startEdit(){ showMenu(false); setPause(false); if (GAME.mode !== 'train') startMode('train'); EDIT = { sel: null, from: GAME.mode }; $('edbar').hidden = false; document.body.dataset.edit = '1'; }
+function startEdit(){ showMenu(false); setPause(false); if (GAME.mode !== 'train') startMode('train'); EDIT = { sel: null, from: GAME.mode }; edSel(); $('edbar').hidden = false; document.body.dataset.edit = '1'; }
 function endEdit(save){ if (!save) { try { BLAY = JSON.parse(localStorage.getItem(BLAY_KEY) || 'null'); } catch (e) { BLAY = null; } } else saveBlay();
   EDIT = null; $('edbar').hidden = true; delete document.body.dataset.edit; for (const v of VIEWS) layoutPad(v.pad, v.w, v.h); }
-function editScale(k){ BLAY = BLAY || { s: 1 }; BLAY.s = clamp((BLAY.s || 1) * k, 0.6, 1.7); for (const v of VIEWS) layoutPad(v.pad, v.w, v.h); }
+// 大きさ: ボタン（または固定の移動スティック）を選んでいればそれだけ、何も選んでいなければ全部
+function editScale(k){ BLAY = BLAY || { s: 1 }; const id = EDIT && EDIT.sel;
+  if (id) { BLAY.z = BLAY.z || {}; BLAY.z[id] = clamp(bz(id) * k, 0.55, 2); }
+  else BLAY.s = clamp((BLAY.s || 1) * k, 0.6, 1.7);
+  for (const v of VIEWS) layoutPad(v.pad, v.w, v.h); }
+const EDN = { N: '斬', A: '技', J: '跳', G: '守', M: '移動スティック' };
+function edSel(){ const id = EDIT && EDIT.sel, el = document.getElementById('ed_sel'); if (el) el.textContent = id ? `「${EDN[id]}」の大きさ` : '全部の大きさ'; }
+function edAll(){ if (EDIT) { EDIT.sel = null; edSel(); } }
 const $ = id => document.getElementById(id);
 function showMenu(on){
   $('menu').hidden = !on;
@@ -1656,6 +1664,7 @@ function setupMenu(){
   $('mn_help').onclick = () => { $('help').hidden = false; };
   $('mn_btns').onclick = () => startEdit(); $('a_btns').onclick = () => startEdit(); $('ps_btns').onclick = () => startEdit();
   $('ed_small').onclick = () => editScale(1 / 1.12); $('ed_big').onclick = () => editScale(1.12);
+  $('ed_all').onclick = edAll;
   $('ed_reset').onclick = () => { BLAY = null; for (const v of VIEWS) layoutPad(v.pad, v.w, v.h); };
   $('ed_ok').onclick = () => endEdit(true); $('ed_cancel').onclick = () => endEdit(false);
   const KOPT = SNAP.owned.map(k => [k.id, k.mei + '〔' + k.tier + '〕' + (k.id === 'ouka' ? '　花嵐・天桜・植樹' : k.id === 'yata' ? '　羽跳・初虧/食甚/復円・八咫烏' : '')]);

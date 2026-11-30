@@ -32,6 +32,9 @@ body[data-mode=train] #bar{display:flex}
 body[data-edit] #bar,body[data-edit] #a_pause{display:none!important}
 #edbar{position:fixed;top:max(10px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:6px;align-items:center;background:rgba(20,21,18,.88);color:#efe8d6;padding:8px 10px;border-radius:6px;font:500 13px var(--ui,sans-serif);flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 32px)}
 #edbar[hidden]{display:none}
+#edbar .sel{color:#f3a294;margin-right:2px;letter-spacing:0;font-size:12px}
+#edbar .sticks{flex-basis:100%;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;font-size:12px;padding-top:4px;border-top:1px solid rgba(239,232,214,.2)}
+#edbar .sticks label{display:flex;gap:4px;align-items:center}
 #edbar span{margin-right:6px;letter-spacing:.1em}
 #edbar button{padding:7px 12px;border-radius:4px;border:1px solid rgba(239,232,214,.4);background:none;color:#efe8d6;font:inherit;cursor:pointer}
 #edbar button.pri{background:#c8372d;border-color:#c8372d}
@@ -129,7 +132,8 @@ body[data-mode=vs] #a_pause{top:50%;margin-top:0;transform:translate(-50%,-50%) 
   <div class="acts"><button type="button" class="pri" id="ps_resume">続ける</button><button type="button" id="ps_retry">最初から</button><button type="button" id="ps_menu">やめる</button></div>
   <div class="acts"><button type="button" id="ps_btns">ボタン配置</button></div>
 </div></div>
-<div id="edbar" hidden><span>ボタン配置</span><button type="button" id="ed_small">小さく</button><button type="button" id="ed_big">大きく</button><button type="button" id="ed_reset">元に戻す</button><button type="button" id="ed_cancel">やめる</button><button type="button" id="ed_ok" class="pri">決める</button></div>
+<div id="edbar" hidden><span>ボタン配置</span><span id="ed_sel" class="sel">全部の大きさ</span><button type="button" id="ed_small">小さく</button><button type="button" id="ed_big">大きく</button><button type="button" id="ed_all">全部を選ぶ</button><button type="button" id="ed_reset">元に戻す</button><button type="button" id="ed_cancel">やめる</button><button type="button" id="ed_ok" class="pri">決める</button>
+  <div class="sticks"><label><input type="checkbox" id="ed_zstick">斬をスティックで</label><label><input type="checkbox" id="ed_wstick">技をスティックで</label><label><input type="checkbox" id="ed_fstick">移動スティック固定</label></div></div>
 <div id="help" hidden><div class="sheet">
   <h2>操作</h2>
   <p>勝ち方は二つ。連撃で体力を削りきるか、ガードを削って気絶させ、朱く光った「居」で居合を当てるか。</p>
@@ -160,18 +164,18 @@ body[data-mode=vs] #a_pause{top:50%;margin-top:0;transform:translate(-50%,-50%) 
 </div></div>
 <div id="rot">横向きにしてください</div>
 <script src="js/katana-image.js"></script>
-<script src="js/action/katlook-data.js?v=1795997972"></script>
-<script src="js/action/pose.js?v=1795997972"></script>
-<script src="js/action/boxes.js?v=1795997972"></script>
-<script src="js/action/sim.js?v=1795997972"></script>
-<script src="js/action/netplay.js?v=1795997972"></script>
-<script src="js/costume.js?v=1795997972"></script>
-<script src="js/action/boss-ai.js?v=1795997972"></script>
-<script src="js/action/app.js?v=1795997972"></script>
+<script src="js/action/katlook-data.js?v=1795998327"></script>
+<script src="js/action/pose.js?v=1795998327"></script>
+<script src="js/action/boxes.js?v=1795998327"></script>
+<script src="js/action/sim.js?v=1795998327"></script>
+<script src="js/action/netplay.js?v=1795998327"></script>
+<script src="js/costume.js?v=1795998327"></script>
+<script src="js/action/boss-ai.js?v=1795998327"></script>
+<script src="js/action/app.js?v=1795998327"></script>
 <script src="js/online-config.js"></script>
-<script src="js/no-link.js?v=1795997972"></script>
-<script src="js/net.js?v=1795997972"></script>
-<script src="js/action/online.js?v=1795997972"></script>
+<script src="js/no-link.js?v=1795998327"></script>
+<script src="js/net.js?v=1795998327"></script>
+<script src="js/action/online.js?v=1795998327"></script>
 <script>/* 招かれた人だけ: ログインしていなければタイトルへ（ネット対戦は online.js が確かめる） */
 (function(){var N=window.IssenNet;if(!N||!N.configured()||/[?&]match=/.test(location.search))return;N.init().then(function(){if(!N.user)location.replace('index.html');});})();</script>
 <script>document.getElementById('a_more').addEventListener('click',function(){var b=document.getElementById('bar');b.classList.toggle('open');this.textContent=b.classList.contains('open')?'閉じる':'設定';});</script>

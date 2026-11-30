@@ -6,3 +6,5 @@
 alter table public.events alter column win_day set default 0;
 update public.events set win_day = 0 where id = 'yata';
 update public.events set prep_logins = '{carise}' where id = 'yata';
+-- 確かめ: carise が見つかれば1行出る（出なければログインIDが違う）
+select login, name from public.profiles where login = any((select prep_logins from public.events where id = 'yata'));

@@ -12,7 +12,7 @@
     let m = document.getElementById('ev_prep');
     if (!m) { m = document.createElement('div'); m.id = 'ev_prep'; m.setAttribute('role', 'dialog'); document.body.appendChild(m);
       m.addEventListener('click', ev => { if (ev.target === m || ev.target.closest('[data-x]')) m.hidden = true; }); }
-    const d = PREP.starts ? new Date(PREP.starts) : null;
+    const d = PREP.starts && new Date(PREP.starts) > new Date() ? new Date(PREP.starts) : null; // 過ぎた日付は出さない
     m.innerHTML = `<div class="evp"><p class="evp-k">八咫降臨</p><p class="evp-h">開幕の準備中</p>` +
       `<p>${d ? `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時に開幕。` : '開幕はまもなく。'}それまでは中に入れません。</p>` +
       `<p>開幕までのあいだも、勝つたびに羽が ${PREP.win_feather} 枚たまります${PREP.win_day > 0 ? `（1日 ${PREP.win_day} 枚まで、今日あと ${PREP.win_left} 枚）` : ''}。ためた羽は開幕してからそのまま使えます。</p>` +

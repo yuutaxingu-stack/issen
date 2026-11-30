@@ -18,12 +18,12 @@ const item = id => S.list.find(c => c.id === id);
 function render(){
   $('c_coins').textContent = S.coins; $('c_steel').textContent = S.steel;
   $('c_god').hidden = !(S.god && !S.open);
-  $('c_tabs').innerHTML = TABS.map(([k, n]) => `<button type="button" data-tab="${k}" class="${TAB === k ? 'on' : ''}">${n}</button>`).join('');
+  $('c_tabs').innerHTML = TABS.filter(([k]) => k !== 'ev' || S.list.some(c => c.event)).map(([k, n]) => `<button type="button" data-tab="${k}" class="${TAB === k ? 'on' : ''}">${n}</button>`).join('');
   const show = S.list.filter(c => TAB === 'all' ? true : TAB === 'ev' ? !!c.event : TAB === 'mine' ? has(c.id) : c.tier === TAB && !c.event);
   $('c_grid').innerHTML = `<button type="button" data-id="" class="${SEL === '' ? 'sel' : ''} ${!S.wear ? 'wear' : ''}"><canvas class="fig" data-cos="" width="144" height="180"></canvas><b>着ない</b><small>いつもの姿</small></button>` +
     show.map(c => `<button type="button" data-id="${esc(c.id)}" class="${SEL === c.id ? 'sel' : ''} ${S.wear === c.id ? 'wear' : ''} ${has(c.id) ? '' : 'not'}">
       <span class="tg" style="--tc:${TIERC[c.tier]}">${c.event ? '限' : c.tier}</span><canvas class="fig" data-cos="${esc(c.id)}" width="144" height="180"></canvas>
-      <b>${esc(c.name)}</b><small>${has(c.id) ? '持っている' : c.event ? 'イベント限定' : `銭 ${c.coin}・玉鋼 ${c.steel}`}</small></button>`).join('');
+      <b>${esc(c.name)}</b><small>${has(c.id) ? '持っている' : c.event ? 'イベント限定' : `玉鋼 ${c.steel}`}</small></button>`).join('');
   const c = SEL ? item(SEL) : null;
   $('c_name').textContent = c ? c.name : 'いつもの姿';
   $('c_note').textContent = c ? (c.event ? c.note : `${c.tier}　${c.note}`) : '鉢巻と帯だけの、いつもの剣士';
@@ -31,8 +31,7 @@ function render(){
   if (!c) act = S.wear ? `<button type="button" class="pri" data-wear="">これにする</button>` : `<span class="lim">いま着ています</span>`;
   else if (has(c.id)) act = S.wear === c.id ? `<span class="lim">いま着ています</span><button type="button" data-wear="">脱ぐ</button>` : `<button type="button" class="pri" data-wear="${esc(c.id)}">着る</button>`;
   else if (c.event) act = `<span class="lim">イベントのショップで手に入ります</span>`;
-  else act = `<button type="button" class="pri" data-buy="coins" ${S.coins < c.coin && !S.god ? 'disabled' : ''}>${sure === 'coins' ? 'もう一度で買う' : `銭 ${c.coin} で買う`}</button>` +
-             `<button type="button" data-buy="steel" ${S.steel < c.steel && !S.god ? 'disabled' : ''}>${sure === 'steel' ? 'もう一度で買う' : `玉鋼 ${c.steel} で買う`}</button>`;
+  else act = `<button type="button" class="pri" data-buy="steel" ${S.steel < c.steel && !S.god ? 'disabled' : ''}>${sure === 'steel' ? 'もう一度で買う' : `玉鋼 ${c.steel} で買う`}</button>`;
   $('c_act').innerHTML = act;
   drawFigs(0);
 }

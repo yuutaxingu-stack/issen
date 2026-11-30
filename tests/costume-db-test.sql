@@ -28,15 +28,18 @@ select pg_temp.ok(public.costumes_of(array['99999999-9999-9999-9999-999999999999
 select public.god_costume_open(true);
 \echo '--- 公開後'
 select pg_temp.as_('11111111-1111-1111-1111-111111111111');
-select pg_temp.ok((public.buy_costume('hachi_ai', 'coins') -> 'state' ->> 'coins')::int = 1000, '藍の鉢巻を銭300で');
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(public.costume_state() -> 'list') e where e ->> 'event' is not null), 'イベントの品は衣装屋の一覧に出ない');
+select pg_temp.ok(jsonb_array_length(public.costume_state() -> 'list') = 18, '衣装屋は18着');
+select pg_temp.expect_err($$select public.buy_costume('hachi_ai', 'coins')$$, '玉鋼で買います');
+select pg_temp.ok((public.buy_costume('hachi_ai', 'steel') -> 'state' ->> 'steel')::int = 90, '藍の鉢巻を玉鋼30で');
+select pg_temp.ok((public.costume_state() ->> 'coins')::int = 1300, '銭は減らない');
 select pg_temp.expect_err($$select public.buy_costume('hachi_ai', 'steel')$$, 'もう持って');
-select pg_temp.ok((public.buy_costume('tasuki', 'steel') -> 'state' ->> 'steel')::int = 20, '白の襷を玉鋼100で');
-select pg_temp.expect_err($$select public.buy_costume('kabuto', 'coins')$$, '銭が足りません');
-select pg_temp.expect_err($$select public.buy_costume('sugegasa', 'steel')$$, '玉鋼が足りません');
+select pg_temp.expect_err($$select public.buy_costume('ajirogasa', 'steel')$$, '玉鋼が足りません');
+
 select pg_temp.expect_err($$select public.buy_costume('yata_kan', 'coins')$$, '衣装屋では買えません');
 select pg_temp.expect_err($$select public.buy_costume('sugegasa', 'gold')$$, '払い方');
 select pg_temp.expect_err($$select public.set_costume('kabuto')$$, '持っていません');
-select public.set_costume('tasuki');
-select pg_temp.ok((public.costume_state() ->> 'wear') = 'tasuki', '白の襷を着た');
+select public.set_costume('hachi_ai');
+select pg_temp.ok((public.costume_state() ->> 'wear') = 'hachi_ai', '藍の鉢巻を着た');
 select public.set_costume(null);
 select pg_temp.ok((public.costume_state() ->> 'wear') is null, '脱いだ');

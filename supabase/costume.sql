@@ -16,8 +16,8 @@ create table if not exists public.costume_catalog (
   note text not null default '',
   ord int not null default 100
 );
-alter table public.costume_catalog add column if not exists coin_price int;    -- 銭での値段（空なら衣装屋で売らない）
-alter table public.costume_catalog add column if not exists steel_price int;   -- 玉鋼での値段
+alter table public.costume_catalog add column if not exists coin_price int;    -- 銭での値段（2026-11-30から使わない: 衣装は玉鋼だけで買う）
+alter table public.costume_catalog add column if not exists steel_price int;   -- 玉鋼での値段（空なら衣装屋で売らない）
 alter table public.costume_catalog add column if not exists event text;        -- イベントの限定ならイベントid
 alter table public.costume_catalog enable row level security;
 revoke all on public.costume_catalog from anon, authenticated;
@@ -41,24 +41,24 @@ insert into public.costume_config (id) values (1) on conflict (id) do nothing;
 
 -- ---------- 一覧（再実行で最新に。絵は js/costume.js） ----------
 insert into public.costume_catalog (id, name, tier, note, ord, coin_price, steel_price, event) values
-  ('hachi_ai',    '藍の鉢巻',  '並', '藍に染めた鉢巻', 1, 300, 30, null),
-  ('hachi_shiro', '白の鉢巻',  '並', '晒しの白い鉢巻', 2, 300, 30, null),
-  ('hachi_kin',   '金の鉢巻',  '並', '金糸を織り込んだ鉢巻', 3, 300, 30, null),
-  ('hokkamuri',   '頬かむり',  '並', '豆絞りの手ぬぐい', 4, 300, 30, null),
-  ('sugegasa',    '菅笠',      '並', '旅の剣士の笠', 5, 300, 30, null),
-  ('ajirogasa',   '網代笠',    '上', '竹を編んだ雲水の笠', 11, 1000, 100, null),
-  ('amigasa',     '深編笠',    '上', '顔を隠す虚無僧の笠', 12, 1000, 100, null),
-  ('tasuki',      '白の襷',    '上', '袖を絞る白い襷', 13, 1000, 100, null),
-  ('ai_haori',    '藍の羽織',  '上', '藍染めの羽織', 14, 1000, 100, null),
-  ('hachigane',   '鉢金',      '上', '額を守る鉄の板', 15, 1000, 100, null),
-  ('jinbaori',    '陣羽織',    '極', '緋に金の縁、背に紋', 21, 3000, 300, null),
-  ('kitsune',     '狐の面',    '極', '祭りの夜の白狐', 22, 3000, 300, null),
-  ('kabuto',      '兜',        '極', '金の鍬形を立てた兜', 23, 3000, 300, null),
-  ('tengu_aka',   '天狗の面',  '極', '鼻の高い赤い面', 24, 3000, 300, null),
-  ('oni',         '鬼の面',    '幻', '角の生えた鬼の面と赤い羽織', 31, 10000, 1000, null),
-  ('hagoromo',    '月の羽衣',  '幻', '月を背負い、羽衣が舞う', 32, 10000, 1000, null),
-  ('raijin',      '雷神',      '幻', '太鼓の輪を背負う', 33, 10000, 1000, null),
-  ('ryu_haori',   '龍の羽織',  '幻', '金の鱗を織った羽織', 34, 10000, 1000, null),
+  ('hachi_ai',    '藍の鉢巻',  '並', '藍に染めた鉢巻', 1, null, 30, null),
+  ('hachi_shiro', '白の鉢巻',  '並', '晒しの白い鉢巻', 2, null, 30, null),
+  ('hachi_kin',   '金の鉢巻',  '並', '金糸を織り込んだ鉢巻', 3, null, 30, null),
+  ('hokkamuri',   '頬かむり',  '並', '豆絞りの手ぬぐい', 4, null, 30, null),
+  ('sugegasa',    '菅笠',      '並', '旅の剣士の笠', 5, null, 30, null),
+  ('ajirogasa',   '網代笠',    '上', '竹を編んだ雲水の笠', 11, null, 100, null),
+  ('amigasa',     '深編笠',    '上', '顔を隠す虚無僧の笠', 12, null, 100, null),
+  ('tasuki',      '白の襷',    '上', '袖を絞る白い襷', 13, null, 100, null),
+  ('ai_haori',    '藍の羽織',  '上', '藍染めの羽織', 14, null, 100, null),
+  ('hachigane',   '鉢金',      '上', '額を守る鉄の板', 15, null, 100, null),
+  ('jinbaori',    '陣羽織',    '極', '緋に金の縁、背に紋', 21, null, 300, null),
+  ('kitsune',     '狐の面',    '極', '祭りの夜の白狐', 22, null, 300, null),
+  ('kabuto',      '兜',        '極', '金の鍬形を立てた兜', 23, null, 300, null),
+  ('tengu_aka',   '天狗の面',  '極', '鼻の高い赤い面', 24, null, 300, null),
+  ('oni',         '鬼の面',    '幻', '角の生えた鬼の面と赤い羽織', 31, null, 1000, null),
+  ('hagoromo',    '月の羽衣',  '幻', '月を背負い、羽衣が舞う', 32, null, 1000, null),
+  ('raijin',      '雷神',      '幻', '太鼓の輪を背負う', 33, null, 1000, null),
+  ('ryu_haori',   '龍の羽織',  '幻', '金の鱗を織った羽織', 34, null, 1000, null),
   ('jingasa',     '烏の陣笠',  '並', 'イベント「八咫降臨」で手に入る', 101, null, null, 'yata'),
   ('k_tengu',     '烏天狗',    '上', 'イベント「八咫降臨」で手に入る', 102, null, null, 'yata'),
   ('yamabushi',   '黒羽の山伏','極', 'イベント「八咫降臨」で手に入る', 103, null, null, 'yata'),
@@ -83,11 +83,11 @@ begin
     'coins', coalesce(s.coins, 0), 'steel', coalesce(s.steel, 0),
     'owned', case when g then (select coalesce(jsonb_agg(c.id order by c.ord), '[]') from public.costume_catalog c) else to_jsonb(coalesce(o.owned, '{}')) end,
     'list', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'tier', c.tier, 'note', c.note, 'coin', c.coin_price, 'steel', c.steel_price, 'event', c.event) order by c.ord), '[]')
-             from public.costume_catalog c));
+             from public.costume_catalog c where c.event is null or g or c.id = any(coalesce(o.owned, '{}'))));  -- イベントの品は神様と持っている人にだけ見せる
 end;
 $$;
 
--- 買う。p_pay = 'coins' か 'steel'
+-- 買う。p_pay = 'steel'（銭では買えない）
 create or replace function public.buy_costume(p_id text, p_pay text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); c public.costume_catalog; s public.saves; price int; op boolean;
@@ -97,8 +97,9 @@ begin
   if not coalesce(op, false) and not public.is_god(me) then raise exception '衣装屋はまだ開いていません'; end if;
   select * into c from public.costume_catalog where id = p_id;
   if not found then raise exception 'その衣装はありません'; end if;
-  if c.event is not null or c.coin_price is null then raise exception 'その衣装は衣装屋では買えません'; end if;
-  if p_pay not in ('coins', 'steel') then raise exception '払い方が違います'; end if;
+  if c.event is not null or c.steel_price is null then raise exception 'その衣装は衣装屋では買えません'; end if;
+  if p_pay = 'coins' then raise exception '衣装は玉鋼で買います'; end if;
+  if p_pay <> 'steel' then raise exception '払い方が違います'; end if;
   insert into public.costume_own (id) values (me) on conflict (id) do nothing;
   if exists (select 1 from public.costume_own o where o.id = me and p_id = any(o.owned)) then raise exception 'その衣装はもう持っています'; end if;
   s := public.save_lock();

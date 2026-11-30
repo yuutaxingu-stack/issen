@@ -1315,17 +1315,42 @@ let uiCache='';
 function updateUI(){
   const gearOn=G.mode!=='title'&&(G.phase==='ready'||G.phase==='fight');
   const menuOn=G.phase==='title'&&gachaEl.hidden;
-  const key=gearOn+'|'+menuOn+'|'+G.mode+'|'+!!ACCT+'|'+WALLET.coins+'|'+WALLET.best+'|'+JSON.stringify(ARM.owned);
+  const key=gearOn+'|'+menuOn+'|'+G.mode+'|'+!!ACCT+'|'+GOD+'|'+WALLET.coins+'|'+WALLET.best+'|'+JSON.stringify(ARM.owned);
   if(key===uiCache) return; uiCache=key; exportForAction();
   gearEl.hidden=!gearOn; gearEl.classList.toggle('mid',G.mode==='vs'); gearEl.textContent=G.mode==='vs'?'止':G.mode==='online'?'退出':'一時停止';
   document.querySelector('#pausep h2').textContent=G.mode==='online'?'退出しますか':'一時停止';
   document.getElementById('ps_resume').textContent=G.mode==='online'?'続ける（試合は止まりません）':'続ける';
   document.getElementById('ps_title').textContent=G.mode==='online'?'退出してタイトルへ':'タイトルへ戻る';
-  menuEl.hidden=!menuOn;
+  menuEl.hidden=!menuOn; if(!menuOn) closePick(); setPlayMenu(GOD);
   document.getElementById('m_meta').textContent='所持 '+(GOD?'無限':coinTxt(WALLET.coins))+' 銭・玉鋼 '+(WALLET.steel||0)+'　・　刀帳 '+KATANA.filter(k=>katSeen(k)&&ARM.owned[k.id]).length+'/'+KATANA.filter(katSeen).length+'　・　CPU戦 最高 '+WALLET.best+'人抜き'+(ACCT?'　・　アカウントに保存中':'');
 }
 document.getElementById('m_cpu').addEventListener('click',()=>{ ensureAudio(); startMatch('cpu'); });
 document.getElementById('m_vs').addEventListener('click',()=>{ ensureAudio(); startMatch('vs'); });
+/* 遊ぶボタンの統合（神様だけ先に）: 一閃 / 新・一閃（CPU戦・稽古）/ 二人戦（一閃・新・一閃） */
+const pickEl=document.getElementById('m_pick');
+const PICKS={
+  new:[['CPU戦','一本勝負で勝ち抜く',()=>{location.href='action.html?m=cpu';}],['稽古','技とフレームの確かめ',()=>{location.href='action.html?m=train';}]],
+  two:[['一閃','居合と見切りの果たし合い',()=>{ensureAudio();startMatch('vs');}],['新・一閃','動いて斬り合う',()=>{location.href='action.html?m=vs';}]]
+};
+function setPlayMenu(on){
+  ['m_issen','m_new','m_two'].forEach(id=>{document.getElementById(id).hidden=!on;});
+  ['m_cpu','m_vs','m_action'].forEach(id=>{document.getElementById(id).hidden=on;});
+}
+function closePick(){ if(pickEl.hidden) return; pickEl.hidden=true; pickEl.innerHTML=''; menuEl.querySelectorAll('.mb.open').forEach(b=>b.classList.remove('open')); }
+function openPick(btn){
+  const kind=btn.dataset.pick, was=btn.classList.contains('open'); closePick(); if(was) return;
+  pickEl.innerHTML='<span class="mph">'+btn.querySelector('.mk').textContent+'</span>'+PICKS[kind].map((o,i)=>'<button type="button" class="mpb" role="menuitem" data-i="'+i+'"><span class="mk">'+o[0]+'</span><span class="ms">'+o[1]+'</span></button>').join('');
+  pickEl.hidden=false; btn.classList.add('open');
+  const r=btn.getBoundingClientRect(), mr=menuEl.getBoundingClientRect();
+  pickEl.style.bottom=(mr.bottom-r.top+8)+'px';
+  pickEl.style.left=Math.max(0,Math.min(r.left-mr.left-14, window.innerWidth-mr.left-pickEl.offsetWidth-12))+'px';
+  pickEl.querySelectorAll('.mpb').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); const f=PICKS[kind][+b.dataset.i][2]; closePick(); f(); }));
+}
+document.getElementById('m_issen').addEventListener('click',()=>{ closePick(); ensureAudio(); startMatch('cpu'); });
+document.getElementById('m_new').addEventListener('click',e=>{ e.stopPropagation(); openPick(e.currentTarget); });
+document.getElementById('m_two').addEventListener('click',e=>{ e.stopPropagation(); openPick(e.currentTarget); });
+document.addEventListener('click',e=>{ if(!pickEl.hidden&&!e.target.closest('#m_pick')&&!e.target.closest('.mb.open')) closePick(); });
+window.addEventListener('keydown',e=>{ if(e.key==='Escape') closePick(); });
 document.getElementById('m_gacha').addEventListener('click',()=>openGacha('pull'));
 document.getElementById('m_book').addEventListener('click',()=>openGacha('book'));
 document.getElementById('g_back').addEventListener('click',()=>closeGacha());

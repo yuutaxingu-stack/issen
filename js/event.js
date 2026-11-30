@@ -76,9 +76,11 @@ function render(){
     S.costumes.list.filter(c => S.bosses.some(b => b.costume === c.id)).map(c => { const has = owned.includes(c.id);
       return `<button type="button" data-wear="${esc(c.id)}" class="${wear === c.id ? 'on' : ''}" ${has ? '' : 'disabled'}><canvas class="fig" data-cos="${esc(c.id)}" width="90" height="112"></canvas><span>${esc(c.name)}</span>${has ? '' : '<small>まだ</small>'}</button>`; }).join('');
   // ミニゲーム
-  $('e_mstat').textContent = `今日あと ${S.mini_left} 回　羽がもらえる（1回 ${S.ev.mini_min}〜${S.ev.mini_max}羽）　最高 ${S.mini_best} 点`;
-  { const lo = S.ev.mini_min, hi = S.ev.mini_max, rows = []; // 点と羽（サーバーの式: 最低 + 点÷50、上限あり）
-    for (let f = lo; f <= hi; f++) { const a = (f - lo) * 50, b = f === hi ? null : a + 49; rows.push(`<tr${S.mini_best >= a && (b == null || S.mini_best <= b) ? ' class="me"' : ''}><td>${a}${b == null ? ' 点〜' : '〜' + b + ' 点'}</td><td><b>${f}</b> 羽</td></tr>`); }
+  $('e_mstat').textContent = (S.mini_left == null ? '何度でも挑めます' : `今日あと ${S.mini_left} 回`) + `　羽は1回 ${S.ev.mini_min}羽〜${S.ev.mini_max > 0 ? S.ev.mini_max + '羽' : '上限なし'}　最高 ${S.mini_best} 点`;
+  { const lo = S.ev.mini_min, cap = S.ev.mini_max > 0 ? S.ev.mini_max : 0, rows = []; // 点と羽（サーバーの式: 最低 + 点÷50、mini_max>0 なら上限）
+    const top = cap || Math.max(lo + 14, lo + Math.floor(S.mini_best / 50) + 2), row = (a, b, f) => `<tr${S.mini_best >= a && (b == null || S.mini_best <= b) ? ' class="me"' : ''}><td>${a}${b == null ? ' 点〜' : '〜' + b + ' 点'}</td><td><b>${f}</b> 羽</td></tr>`;
+    for (let f = lo; f <= top; f++) { const a = (f - lo) * 50, b = f === cap ? null : a + 49; rows.push(row(a, b, f)); }
+    if (!cap) rows.push('<tr><td colspan="2">以下 50点ごとに 1羽ずつ増える（上限なし）</td></tr>');
     $('e_mtab').innerHTML = rows.join(''); }
   // ボス
   let open = true;
@@ -231,7 +233,7 @@ const MG = (function(){
     $('mg_sc').textContent = `${G.score} 点　最大 ${G.best} 連`;
     $('mg_got').textContent = '羽を数えています…'; $('mg_end').hidden = false;
     try { const r = await rpc('event_mini', { p_ev: EV, p_score: G.score });
-      $('mg_got').innerHTML = r.got ? `羽 <b>+${r.got}</b>　（今日あと ${r.mini_left} 回）` : '今日はもう羽がもらえません（明日また）';
+      $('mg_got').innerHTML = r.got ? `羽 <b>+${r.got}</b>` + (r.mini_left == null ? '' : `　（今日あと ${r.mini_left} 回）`) : '今日はもう羽がもらえません（明日また）';
       if (S) { S.feathers = r.feathers; S.mini_left = r.mini_left; S.mini_best = Math.max(S.mini_best, G.score); }
     } catch (e) { $('mg_got').textContent = N.jp(e); }
   }

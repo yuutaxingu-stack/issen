@@ -22,9 +22,9 @@ create table if not exists public.events (
   starts_at timestamptz,                        -- 空なら公開した時から
   ends_at timestamptz,                          -- 空なら終わりなし
   feather_coin int not null default 10,         -- 終わったあと 1羽 = 何銭
-  mini_day int not null default 10,             -- ミニゲームで羽がもらえるのは1日（日本時間）何回まで
+  mini_day int not null default 0,              -- ミニゲームで羽がもらえるのは1日（日本時間）何回まで（0 = 制限なし）
   mini_min int not null default 3,              -- ミニゲーム1回の羽（下限・上限）
-  mini_max int not null default 15,
+  mini_max int not null default 0,              -- 1回で羽の上限（0 = 上限なし）
   win_feather int not null default 1,           -- ふだんの勝ち（CPU戦・ネット対戦）1回の羽
   win_day int not null default 30,              -- ふだんの勝ちで羽がもらえるのは1日何回まで
   created_at timestamptz not null default now()
@@ -32,6 +32,8 @@ create table if not exists public.events (
 alter table public.events enable row level security;
 revoke all on public.events from anon, authenticated;
 insert into public.events (id, name) values ('yata', '八咫降臨') on conflict (id) do nothing;
+-- 2026-11-30 ユーザー指示: ミニゲームは羽の上限なし・回数の制限なし（前の版で作った行も直す）
+update public.events set mini_day = 0, mini_max = 0 where id = 'yata' and (mini_day = 10 and mini_max = 15);
 
 -- ---------- ボス（難易度ごとに一人） ----------
 create table if not exists public.event_bosses (
@@ -226,7 +228,7 @@ begin
     'ev', jsonb_build_object('id', e.id, 'name', e.name, 'open', e.open, 'starts', e.starts_at, 'ends', e.ends_at, 'live', public.event_live(e),
                              'feather_coin', e.feather_coin, 'mini_day', e.mini_day, 'mini_min', e.mini_min, 'mini_max', e.mini_max, 'win_feather', e.win_feather, 'win_day', e.win_day),
     'feathers', w.feathers, 'earned', w.earned, 'boss', w.boss, 'bought', w.bought, 'mini_best', w.mini_best,
-    'mini_left', case when w.mini_date = today then greatest(e.mini_day - w.mini_n, 0) else e.mini_day end,
+    'mini_left', case when e.mini_day <= 0 then null when w.mini_date = today then greatest(e.mini_day - w.mini_n, 0) else e.mini_day end, -- null = 制限なし
     'bosses', (select coalesce(jsonb_agg(jsonb_build_object('tier', b.tier, 'name', b.name, 'costume', b.costume, 'first', b.first_f, 'again', b.again_f) order by b.ord), '[]')
                from public.event_bosses b where b.event = p_ev),
     'items', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'kind', i.kind, 'arg', i.arg, 'amount', i.amount, 'price', i.price, 'lim', i.lim, 'ready', i.ready,
@@ -240,18 +242,22 @@ begin
 end;
 $$;
 
--- ミニゲームの結果。p_score = 斬った羽・返した烏の点。羽 = mini_min + 点/50（mini_max まで。600点で15羽）、1日 mini_day 回まで
+-- ミニゲームの結果。p_score = 斬った羽・返した烏の点。羽 = mini_min + 点/50（mini_max まで、0 なら上限なし）、1日 mini_day 回まで（0 なら制限なし）
 create or replace function public.event_mini(p_ev text, p_score int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare e public.events; w public.event_wallet; today date := (now() at time zone 'Asia/Tokyo')::date; n int; f int := 0; left_ int;
 begin
   e := public.event_get(p_ev);
   w := public.event_lock(p_ev);
-  if w.mini_at is not null and now() < w.mini_at + interval '20 seconds' and not public.is_god(auth.uid()) then raise exception '少し時間をおいてください'; end if;
+  if w.mini_at is not null and now() < w.mini_at + interval '5 seconds' and not public.is_god(auth.uid()) then raise exception '少し時間をおいてください'; end if;
   n := case when w.mini_date = today then w.mini_n else 0 end;
-  if n < e.mini_day then f := least(e.mini_max, greatest(e.mini_min, e.mini_min + greatest(p_score, 0) / 50)); n := n + 1; end if;
+  if e.mini_day <= 0 or n < e.mini_day then
+    f := greatest(e.mini_min, e.mini_min + least(greatest(p_score, 0), 100000) / 50);
+    if e.mini_max > 0 then f := least(e.mini_max, f); end if;
+    n := n + 1;
+  end if;
   update public.event_wallet set mini_date = today, mini_n = n, mini_at = now(), mini_best = greatest(mini_best, least(greatest(p_score, 0), 100000)) where id = auth.uid() and event = p_ev;
-  left_ := greatest(e.mini_day - n, 0);
+  left_ := case when e.mini_day <= 0 then null else greatest(e.mini_day - n, 0) end;
   return jsonb_build_object('got', f, 'feathers', public.event_add(p_ev, f), 'mini_left', left_);
 end;
 $$;

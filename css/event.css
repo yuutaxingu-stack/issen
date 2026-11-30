@@ -89,3 +89,11 @@ kbd{font:400 15px var(--display);border:1px solid rgba(239,232,214,.4);border-ra
 .kat{display:flex;align-items:center;gap:10px;margin:4px 0 4px;flex-wrap:wrap}
 .kat span{font:400 16px var(--display);letter-spacing:.08em}
 .kat select{flex:1 1 200px;min-width:0;max-width:100%;font:inherit;color:var(--paper);background:rgba(12,11,14,.8);border:1px solid rgba(239,232,214,.35);border-radius:4px;padding:6px 8px}
+.mtab{margin:4px 0 12px}
+.mtab summary{cursor:pointer;color:var(--paper);font-size:13px}
+.mtab table{border-collapse:collapse;margin:6px 0;font-size:13px;min-width:200px}
+.mtab td{padding:2px 12px 2px 0;color:var(--dim)}
+.mtab td b{color:var(--paper);font-weight:700}
+.mtab tr.me td{color:#fffdf6}
+.mtab tr.me td:first-child::before{content:'● ';color:var(--shu)}
+.mgstop{position:absolute;top:calc(44px + env(safe-area-inset-top,0px));right:16px;background:rgba(12,11,14,.5);border:1px solid rgba(239,232,214,.4);border-radius:3px;padding:2px 12px;font-size:13px;color:var(--paper)}

@@ -77,6 +77,9 @@ function render(){
       return `<button type="button" data-wear="${esc(c.id)}" class="${wear === c.id ? 'on' : ''}" ${has ? '' : 'disabled'}><canvas class="fig" data-cos="${esc(c.id)}" width="90" height="112"></canvas><span>${esc(c.name)}</span>${has ? '' : '<small>まだ</small>'}</button>`; }).join('');
   // ミニゲーム
   $('e_mstat').textContent = `今日あと ${S.mini_left} 回　羽がもらえる（1回 ${S.ev.mini_min}〜${S.ev.mini_max}羽）　最高 ${S.mini_best} 点`;
+  { const lo = S.ev.mini_min, hi = S.ev.mini_max, rows = []; // 点と羽（サーバーの式: 最低 + 点÷50、上限あり）
+    for (let f = lo; f <= hi; f++) { const a = (f - lo) * 50, b = f === hi ? null : a + 49; rows.push(`<tr${S.mini_best >= a && (b == null || S.mini_best <= b) ? ' class="me"' : ''}><td>${a}${b == null ? ' 点〜' : '〜' + b + ' 点'}</td><td><b>${f}</b> 羽</td></tr>`); }
+    $('e_mtab').innerHTML = rows.join(''); }
   // ボス
   let open = true;
   $('e_bosses').innerHTML = S.bosses.map(b => {
@@ -114,7 +117,7 @@ function drawFigs(){
     const g = c.createRadialGradient(w / 2, h * 0.55, 4, w / 2, h * 0.55, w * 0.7); g.addColorStop(0, boss ? 'rgba(239,232,214,.22)' : 'rgba(239,232,214,.16)'); g.addColorStop(1, 'rgba(239,232,214,0)');
     c.fillStyle = g; c.fillRect(0, 0, w, h);
     c.save(); c.shadowColor = 'rgba(255,255,255,.55)'; c.shadowBlur = 5;
-    CO.figure(c, w * 0.42, h * 0.92, h / 150 * 1.05, cv.dataset.cos || null, performance.now() / 16, '#0e0d10');
+    CO.figure(c, w * 0.42, h * 0.92, h / 150 * 1.05, cv.dataset.cos || null, 0, '#0e0d10');
     c.restore();
   });
 }
@@ -159,17 +162,19 @@ document.addEventListener('click', async e => {
    ===================================================================== */
 const MG = (function(){
   const box = $('mg'), cv = $('mgc'), c = cv.getContext('2d');
-  const DUR = 60000, LIVES = 3;
+  const RAMP = 90000, LIVES = 3; // 時間制限なし（命が尽きるか「終える」まで）。RAMP かけて最も速くなる
   let W = 0, H = 0, D = 1, G = null, raf = 0;
+  const WIN = { ret: 90, just: 25 }; // 見切りの幅（ミリ秒）: 烏が輪に届く時から±ret で返す、±just で明鏡止水
   function fit(){ D = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
-  const geo = () => { const s = Math.max(0.6, Math.min(1.05, H / 760)), R = Math.max(44, Math.min(W, H) * 0.11), gy = H * 0.76, cy = gy - 128 * s - R * 0.75; return { cx: W / 2, cy, R, gy, s }; };
+  const geo = () => { const s = Math.max(0.6, Math.min(1.05, H / 760)), R = Math.max(30, Math.min(W, H) * 0.075), gy = H * 0.76, cy = gy - 128 * s - R * 0.75; return { cx: W / 2, cy, R, gy, s }; };
   function start(){
     G = { t: 0, last: performance.now(), lives: LIVES, score: 0, combo: 0, best: 0, objs: [], fx: [], cool: 0, stiff: 0, nextF: 600, nextC: 4500, pose: 0, poseK: '', over: false, just: 0, hurt: 0 };
     $('mg_end').hidden = true; cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
   function open(){ box.hidden = false; fit(); start(); }
+  $('mg_stop').onclick = () => { if (G && !G.over) end(); };
   function close(){ cancelAnimationFrame(raf); box.hidden = true; G = null; load(); }
-  const lvl = () => Math.min(1, G.t / DUR);
+  const lvl = () => Math.min(1, G.t / RAMP);
   function spawnFeather(){
     const g = geo(), white = Math.random() < 0.22 + lvl() * 0.12;
     const x0 = g.cx + (Math.random() * 2 - 1) * Math.min(W * 0.4, 320);
@@ -187,8 +192,8 @@ const MG = (function(){
   function cut(){
     if (!G || G.over || G.cool > 0 || G.stiff > 0) return;
     const g = geo(); let blk = 0, wht = 0;
-    for (const o of G.objs) { if (o.k !== 'f' || o.gone) continue; const [x, y] = fpos(o); if (Math.hypot(x - g.cx, y - g.cy) < g.R * 1.08) { o.gone = G.t; o.cutAt = [x, y]; if (o.white) wht++; else blk++; } }
-    G.pose = G.t; G.poseK = 'cut';
+    for (const o of G.objs) { if (o.k !== 'f' || o.gone) continue; const [x, y] = fpos(o); if (Math.hypot(x - g.cx, y - g.cy) < g.R) { o.gone = G.t; o.cutAt = [x, y]; if (o.white) wht++; else blk++; } }
+    G.pose = G.t; G.poseK = 'cut'; G.poseSide = 1;
     G.fx.push({ k: 'slash', t: G.t, a: -0.12 + Math.random() * 0.06 });
     if (wht) { hurt('白い羽を斬った'); }
     if (blk) { for (let i = 0; i < blk; i++) { G.score += 10 + Math.min(G.combo, 10); G.combo++; } G.best = Math.max(G.best, G.combo); G.cool = 220; }
@@ -198,9 +203,9 @@ const MG = (function(){
     if (!G || G.over || G.stiff > 0) return;
     let hit = null, dt = 1e9;
     for (const o of G.objs) { if (o.k !== 'c' || o.done) continue; const ta = o.t0 + o.dur, d = Math.abs(G.t - ta); if (d < dt) { dt = d; hit = o; } }
-    G.pose = G.t; G.poseK = 'ret';
-    if (hit && dt <= 150) {
-      hit.done = true; hit.back = G.t; const just = dt <= 40;
+    G.pose = G.t; G.poseK = 'ret'; if (hit) G.poseSide = hit.side;
+    if (hit && dt <= WIN.ret) {
+      hit.done = true; hit.back = G.t; const just = dt <= WIN.just;
       G.score += just ? 60 : 30; G.combo++; G.best = Math.max(G.best, G.combo);
       G.fx.push({ k: 'diag', t: G.t, side: hit.side, just });
       if (just) { G.just = G.t; G.fx.push({ k: 'word', t: G.t, s: '明鏡止水' }); }
@@ -215,21 +220,38 @@ const MG = (function(){
     const g = geo();
     for (const o of G.objs) {
       if (o.k === 'f' && !o.gone) { const [, y] = fpos(o); if (y > g.cy + g.R * 1.1 && !o.passed) { o.passed = true; if (!o.white) G.combo = 0; } if (y > g.gy + 40) o.gone = G.t; }
-      if (o.k === 'c' && !o.done && G.t > o.t0 + o.dur + 150) { o.done = true; o.through = G.t; hurt('烏に討たれた'); }
+      if (o.k === 'c' && !o.done && G.t > o.t0 + o.dur + WIN.ret) { o.done = true; o.through = G.t; hurt('烏に討たれた'); }
     }
     G.objs = G.objs.filter(o => !(o.gone && G.t - o.gone > 600) && !(o.back && G.t - o.back > 700) && !(o.through && G.t - o.through > 900));
     G.fx = G.fx.filter(f => G.t - f.t < 900);
-    if (G.t >= DUR) end();
   }
   async function end(){
     if (G.over) return; G.over = true;
-    $('mg_h').textContent = G.lives <= 0 ? '討たれた' : '時は満ちた';
+    $('mg_h').textContent = G.lives <= 0 ? '討たれた' : '刀を納めた';
     $('mg_sc').textContent = `${G.score} 点　最大 ${G.best} 連`;
     $('mg_got').textContent = '羽を数えています…'; $('mg_end').hidden = false;
     try { const r = await rpc('event_mini', { p_ev: EV, p_score: G.score });
       $('mg_got').innerHTML = r.got ? `羽 <b>+${r.got}</b>　（今日あと ${r.mini_left} 回）` : '今日はもう羽がもらえません（明日また）';
       if (S) { S.feathers = r.feathers; S.mini_left = r.mini_left; S.mini_best = Math.max(S.mini_best, G.score); }
     } catch (e) { $('mg_got').textContent = N.jp(e); }
+  }
+  /* 剣士の構え: 斬＝上から横へ振り抜く、返＝烏の側へ斜めに払う。腕と刀の角度（度）を時間で動かす */
+  function pose(t){
+    const q = G.pose ? t - G.pose : 1e9, side = G.poseSide || 1;
+    const ease = (a, b, u) => a + (b - a) * (1 - Math.pow(1 - Math.max(0, Math.min(1, u)), 3));
+    if (G.poseK === 'cut' && q < 420) { // 振りかぶる（60ms）→ 振り抜く（70ms）→ 残心 → 戻る
+      if (q < 60) return { am: ease(-30, 70, q / 60), sa: ease(25, 120, q / 60), flip: 1 };
+      if (q < 130) return { am: ease(70, -5, (q - 60) / 70), sa: ease(120, -20, (q - 60) / 70), flip: 1, lunge: 10 };
+      if (q < 300) return { am: -5, sa: -20, flip: 1, lunge: 10 };
+      return { am: ease(-5, -30, (q - 300) / 120), sa: ease(-20, 25, (q - 300) / 120), flip: 1, lunge: ease(10, 0, (q - 300) / 120) };
+    }
+    if (G.poseK === 'ret' && q < 420) {
+      if (q < 50) return { am: ease(-30, 55, q / 50), sa: ease(25, 80, q / 50), flip: side };
+      if (q < 120) return { am: ease(55, -40, (q - 50) / 70), sa: ease(80, -60, (q - 50) / 70), flip: side, lunge: 8 };
+      if (q < 300) return { am: -40, sa: -60, flip: side, lunge: 8 };
+      return { am: ease(-40, -30, (q - 300) / 120), sa: ease(-60, 25, (q - 300) / 120), flip: side, lunge: ease(8, 0, (q - 300) / 120) };
+    }
+    return { am: -30, sa: 25, flip: side };
   }
   function crow(x, y, d, fr, al){
     c.save(); c.translate(x, y); c.scale(d, 1); c.globalAlpha = al;
@@ -260,7 +282,7 @@ const MG = (function(){
     // 剣士
     const wear = S && S.costumes ? S.costumes.wear : null;
     c.save(); c.shadowColor = 'rgba(255,255,255,.7)'; c.shadowBlur = 8;
-    CO.figure(c, g.cx - 12 * g.s, g.gy, g.s, wear, t / 16, '#0e0d10'); c.restore();
+    const ps = pose(t); CO.figure(c, g.cx - 12 * g.s * (ps.flip || 1), g.gy, g.s, wear, t / 16, '#0e0d10', ps); c.restore();
     // 羽と烏
     for (const o of G.objs) {
       if (o.k === 'f') { let [x, y] = fpos(o); let al = 1;
@@ -288,7 +310,7 @@ const MG = (function(){
         c.fillStyle = f.red ? '#f3a294' : '#f4f1ea'; c.fillText(f.s, g.cx, (f.small ? g.cy - g.R - 18 : H * 0.36) - q * 18); c.restore(); }
     }
     if (G.combo >= 3) { c.fillStyle = 'rgba(239,232,214,.8)'; c.font = `400 22px ${DISPLAY}`; c.textAlign = 'center'; c.fillText(`${G.combo} 連`, g.cx, g.cy + g.R + 30); }
-    $('mg_t').textContent = Math.max(0, Math.ceil((DUR - t) / 1000));
+    $('mg_t').textContent = Math.floor(t / 1000) + '秒';
     $('mg_s').textContent = G.score + ' 点';
     $('mg_l').textContent = '●'.repeat(Math.max(0, G.lives)) + '○'.repeat(LIVES - Math.max(0, G.lives));
     $('mg_cut').classList.toggle('busy', G.stiff > 0 || G.cool > 0); $('mg_ret').classList.toggle('busy', G.stiff > 0);
@@ -311,7 +333,7 @@ const MG = (function(){
 })();
 
 /* ---------- 始める ---------- */
-function tick(t){ drawSky(t); if (!$('ev').hidden && !(TAB === 'mini') && (t | 0) % 3 === 0) drawFigs(); requestAnimationFrame(tick); }
+function tick(t){ if ($('mg').hidden) drawSky(t); requestAnimationFrame(tick); } // 衣装の絵は render の時に一度だけ描く（毎コマ描くと重い）。ミニゲーム中は空を止める
 fitSky(); addEventListener('resize', fitSky); requestAnimationFrame(tick);
 try { TAB = localStorage.getItem('issen-ev-tab') || 'mini'; } catch (e) {}
 if (!N || !N.configured()) { showClosed('通信の設定がありません'); }

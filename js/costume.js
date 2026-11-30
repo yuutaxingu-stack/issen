@@ -231,9 +231,9 @@ const DRAW = {
 function draw(c, id, layer, g){ const f = id && DRAW[id]; if (f) f(c, layer, g); }
 
 /* 立ち姿の剣士に着せて描く（ショップ・衣装を選ぶ画面の見本）。x,y = 足元、s = 大きさ（1 で背の高さ ~90px） */
-function figure(c, x, y, s, id, fr, ink){
+function figure(c, x, y, s, id, fr, ink, pose){ // pose: { am: 腕の角度, sa: 刀の角度（度）, flip: -1 で左向き, lunge: 前へ踏み込む px }
   ink = ink || '#141512'; fr = fr || 0;
-  c.save(); c.translate(x, y); c.scale(s, -s);
+  c.save(); c.translate(x + (pose && pose.lunge ? pose.lunge * s * (pose.flip || 1) : 0), y); c.scale(s * (pose && pose.flip === -1 ? -1 : 1), -s);
   const hx = 0, hy = 56 + Math.sin(fr * 0.08) * 0.6, lean = 6 * Math.PI / 180;
   const shx = hx + Math.sin(lean) * 44, shy = hy + Math.cos(lean) * 44, hcx = shx + Math.sin(lean) * 15, hcy = shy + Math.cos(lean) * 15;
   const g = { hx, hy, shx, shy, hcx, hcy, lean, fr, ink };
@@ -245,7 +245,7 @@ function figure(c, x, y, s, id, fr, ink){
   c.strokeStyle = SHU; c.lineWidth = 6; c.beginPath(); c.moveTo(hx - 6, hy + 4); c.lineTo(hx + 7, hy + 6); c.stroke();
   c.fillStyle = ink; c.beginPath(); c.arc(hcx, hcy, 10.5, 0, Math.PI * 2); c.fill();
   draw(c, id, 'head', g);
-  const am = -30 * Math.PI / 180, hnx = shx + Math.cos(am) * 30, hny = shy + Math.sin(am) * 30, sa = 25 * Math.PI / 180;
+  const am = (pose ? pose.am : -30) * Math.PI / 180, hnx = shx + Math.cos(am) * 30, hny = shy + Math.sin(am) * 30, sa = (pose ? pose.sa : 25) * Math.PI / 180;
   c.strokeStyle = ink; c.lineWidth = 5; c.beginPath(); c.moveTo(shx, shy); c.lineTo(hnx, hny); c.stroke();
   c.strokeStyle = '#e8e6df'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(hnx, hny); c.lineTo(hnx + Math.cos(sa) * 70, hny + Math.sin(sa) * 70); c.stroke();
   c.restore();

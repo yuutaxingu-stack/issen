@@ -174,6 +174,7 @@ ZetsuAI.prototype.input = function(s){
     const id = s.frame - p.mvf;
     if (this.comboSeen !== id) { this.comboSeen = id; this.route = null; this.combo = startCombo(s, b); }
   }
+  if (this.combo && ['hit', 'tumble', 'down', 'stun', 'bstun'].includes(p.st)) this.combo = null; // 攻撃を受けたら連撃はやめる
   if (this.combo) {
     const out = this.comboStep(s, p);
     if (out) return out;

@@ -244,7 +244,7 @@ function figure(c, x, y, s, id, fr, ink, pose){ // pose: { am: 腕の角度, sa:
   c.lineWidth = 5.5; c.beginPath(); c.moveTo(hx, hy); c.lineTo(-10, 28); c.lineTo(-16, 0); c.moveTo(hx, hy); c.lineTo(12, 28); c.lineTo(18, 0); c.stroke();
   c.lineWidth = 7; c.beginPath(); c.moveTo(hx, hy); c.lineTo(shx, shy); c.stroke();
   draw(c, id, 'body', g);
-  c.strokeStyle = '#3a3530'; c.lineWidth = 6; c.beginPath(); c.moveTo(hx - 6, hy + 4); c.lineTo(hx + 7, hy + 6); c.stroke(); // 帯は墨に近い色（朱は鉢巻だけ）
+  c.strokeStyle = SHU; c.lineWidth = 6; c.beginPath(); c.moveTo(hx - 6, hy + 4); c.lineTo(hx + 7, hy + 6); c.stroke();
   c.fillStyle = ink; c.beginPath(); c.arc(hcx, hcy, 10.5, 0, Math.PI * 2); c.fill();
   plainBand(c, id, g, SHU); // いつもの朱の鉢巻（鉢巻の衣装なら巻かない、笠や面はこの上）
   draw(c, id, 'head', g);

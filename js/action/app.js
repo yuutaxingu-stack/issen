@@ -1630,7 +1630,10 @@ const EDN = { N: '斬', A: '技', J: '跳', G: '守', M: '移動スティック'
 function edSel(){ const id = EDIT && EDIT.sel, el = document.getElementById('ed_sel'); if (el) el.textContent = id ? `「${EDN[id]}」の大きさ` : '全部の大きさ'; }
 function edAll(){ if (EDIT) { EDIT.sel = null; edSel(); } }
 const $ = id => document.getElementById(id);
+// タイトルの「新・一閃」「二人戦」から来たときは、新・一閃のメニューではなくタイトルへ戻す
+const FROM_TITLE = /[?&]m=(cpu|train|vs)\b/.test(location.search);
 function showMenu(on){
+  if (on && FROM_TITLE) { location.href = 'index.html'; return; }
   $('menu').hidden = !on;
   if (on) { GAME.mode = 'menu'; document.body.dataset.mode = 'menu'; $('mn_best').textContent = GAME.best ? `最高 ${GAME.best}人抜き` : '一本勝負で勝ち抜く'; }
 }

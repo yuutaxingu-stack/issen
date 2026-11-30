@@ -160,7 +160,7 @@ $$;
 create or replace function public.event_prep_for(e public.events, p_uid uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select p_uid is not null and not public.event_live(e) and not (e.open and e.ends_at is not null and now() >= e.ends_at)
-     and (e.prep or exists (select 1 from public.profiles pr where pr.id = p_uid and pr.login = any(e.prep_logins)));
+     and ((e.prep and not public.is_god(p_uid)) or exists (select 1 from public.profiles pr where pr.id = p_uid and pr.login = any(e.prep_logins))); -- 神様は全員の準備期間でも中に入れる（一覧に入れたときだけ準備中の見え方）
 $$;
 
 -- 入ってよいか確かめて、イベントを返す（公開前は神様だけ。終わった後は羽を使えない）

@@ -40,6 +40,9 @@ select pg_temp.as_('11111111-1111-1111-1111-111111111111');
 select pg_temp.ok((public.event_state('yata') ->> 'visible')::boolean = false, '試す人から外れたふつうの人には見えない');
 update public.events set prep = true where id = 'yata';
 select pg_temp.ok((public.event_state('yata') ->> 'prep')::boolean, 'prep = true で全員が準備中');
+select pg_temp.as_('99999999-9999-9999-9999-999999999999');
+select pg_temp.ok(not coalesce((public.event_state('yata') ->> 'prep')::boolean, false) and (public.event_state('yata') ->> 'items') is not null, '全員の準備期間でも神様は中に入れる');
+select pg_temp.as_('11111111-1111-1111-1111-111111111111');
 update public.events set prep = false where id = 'yata';
 update public.event_wallet set feathers = 0, earned = 0, win_n = 0, win_date = null where id = '11111111-1111-1111-1111-111111111111';
 

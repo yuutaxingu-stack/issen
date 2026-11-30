@@ -8,16 +8,16 @@
 'use strict';
 const LIST = {
   // 恒常の衣装（衣装屋で銭か玉鋼で買う）
-  hachi_ai:   { name: '藍の鉢巻',   tier: '並' },
-  hachi_shiro:{ name: '白の鉢巻',   tier: '並' },
-  hachi_kin:  { name: '金の鉢巻',   tier: '並' },
+  hachi_ai:   { name: '藍の鉢巻',   tier: '並', band: true }, // band: いつもの鉢巻（朱/藍）の代わりに巻く
+  hachi_shiro:{ name: '白の鉢巻',   tier: '並', band: true },
+  hachi_kin:  { name: '金の鉢巻',   tier: '並', band: true },
   hokkamuri:  { name: '頬かむり',   tier: '並' },
   sugegasa:   { name: '菅笠',       tier: '並' },
   ajirogasa:  { name: '網代笠',     tier: '上' },
   amigasa:    { name: '深編笠',     tier: '上' },
   tasuki:     { name: '白の襷',     tier: '上' },
   ai_haori:   { name: '藍の羽織',   tier: '上' },
-  hachigane:  { name: '鉢金',       tier: '上' },
+  hachigane:  { name: '鉢金',       tier: '上', band: true },
   jinbaori:   { name: '陣羽織',     tier: '極' },
   kitsune:    { name: '狐の面',     tier: '極' },
   kabuto:     { name: '兜',         tier: '極' },
@@ -229,6 +229,8 @@ const DRAW = {
 };
 
 function draw(c, id, layer, g){ const f = id && DRAW[id]; if (f) f(c, layer, g); }
+/* いつもの鉢巻（朱・藍の色）: 額に巻いて後ろへなびく。衣装の鉢巻と同じ位置。衣装が鉢巻なら巻かない */
+function plainBand(c, id, g, col){ if (id && LIST[id] && LIST[id].band) return; band(c, g, col, true); }
 
 /* 立ち姿の剣士に着せて描く（ショップ・衣装を選ぶ画面の見本）。x,y = 足元、s = 大きさ（1 で背の高さ ~90px） */
 function figure(c, x, y, s, id, fr, ink, pose){ // pose: { am: 腕の角度, sa: 刀の角度（度）, flip: -1 で左向き, lunge: 前へ踏み込む px }
@@ -259,5 +261,5 @@ function load(ids){
   return N.sb.rpc('costumes_of', { p_ids: ids }).then(({ data, error }) => { if (!error && data) ids.forEach(id => { CACHE[id] = data[id] || null; }); return ids.map(id => CACHE[id] || null); }, () => ids.map(id => CACHE[id] || null));
 }
 function mine(){ try { return localStorage.getItem('issen-costume') || null; } catch (e) { return null; } }
-root.IssenCostume = { LIST, draw, figure, load, mine, CACHE };
+root.IssenCostume = { LIST, draw, plainBand, figure, load, mine, CACHE };
 })(typeof window !== 'undefined' ? window : globalThis);

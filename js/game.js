@@ -702,9 +702,9 @@ function drawBody(c,x,gy,h,face,J,o){
     return { hx:hp[0], hy:hp[1], shx:nk[0], shy:nk[1], hcx:hq[0], hcy:hq[1], lean:Math.atan2(nk[0]-hp[0],nk[1]-hp[1]), fr:tt*60, ink }; })();
   const cosL=L=>{ if(!CO) return; c.save(); c.translate(x,gy); c.scale(h*KC*face,-h*KC); CO.draw(c,o.cos,L,cgo); c.restore(); };
   cosL('back');
-  const tb=[hd[0]-0.065,hd[1]-0.012];
-  poly([tb,[tb[0]-0.09,tb[1]+0.03+wav],[tb[0]-0.17,tb[1]+0.02-wav]],o.mono||o.col,lw*0.7);
-  poly([tb,[tb[0]-0.08,tb[1]+0.06-wav],[tb[0]-0.14,tb[1]+0.085+wav]],o.mono||o.col,lw*0.6);
+  const tb=[hd[0]-0.065,hd[1]-0.012], band=!(CO&&IssenCostume.LIST[o.cos]&&IssenCostume.LIST[o.cos].band); // 衣装が鉢巻なら、いつもの鉢巻は巻かない
+  if(band) poly([tb,[tb[0]-0.09,tb[1]+0.03+wav],[tb[0]-0.17,tb[1]+0.02-wav]],o.mono||o.col,lw*0.7);
+  if(band) poly([tb,[tb[0]-0.08,tb[1]+0.06-wav],[tb[0]-0.14,tb[1]+0.085+wav]],o.mono||o.col,lw*0.6);
   poly([J.neck,J.eB,J.hB],ink,lw);
   poly([J.hip,J.kB,J.fB],ink,lw);
   poly([J.hip,J.kF,J.fF],ink,lw);
@@ -742,7 +742,7 @@ function drawBody(c,x,gy,h,face,J,o){
   }
   poly([J.neck,J.eF,J.hF],ink,lw);
   const hq=M(hd); c.fillStyle=ink; c.beginPath(); c.arc(hq[0],hq[1],h*0.075,0,7); c.fill();
-  poly([[hd[0]-0.072,hd[1]-0.012],[hd[0]+0.07,hd[1]-0.032]],o.mono||o.col,lw*0.85);
+  if(band) poly([[hd[0]-0.072,hd[1]-0.012],[hd[0]+0.07,hd[1]-0.032]],o.mono||o.col,lw*0.85);
   cosL('head');
 }
 function drawFighter(c,v,J,o){

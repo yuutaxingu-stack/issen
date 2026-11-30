@@ -655,11 +655,10 @@ function drawFighter(p, fr){
   const hd = rad(P.lean + P.head);
   const hcx = shx + Math.sin(hd) * 15, hcy = shy + Math.cos(hd) * 15;
   c.fillStyle = INK; c.beginPath(); c.arc(hcx, hcy, 10.5, 0, Math.PI * 2); c.fill();
+  // 鉢巻: 額に巻いて後ろへなびく（衣装の鉢巻と同じ位置。衣装が鉢巻ならそちらだけ、笠や面はこの上にかぶせる）
+  if (window.IssenCostume) { c.save(); IssenCostume.plainBand(c, cos, cg || { hcx, hcy, lean: rad(P.lean), fr }, col.main); c.restore(); }
+  else { c.strokeStyle = col.main; c.lineWidth = 3; c.beginPath(); c.moveTo(hcx - 8, hcy + 2); const flut = Math.sin(fr * 0.3) * 4; c.quadraticCurveTo(hcx - 20, hcy + 4 + flut, hcx - 30, hcy - 2 + flut * 1.4); c.stroke(); }
   if (CO) { c.save(); CO.draw(c, cos, 'head', cg); c.restore(); }
-  // 鉢巻の端
-  c.strokeStyle = col.main; c.lineWidth = 3; c.beginPath(); c.moveTo(hcx - 8, hcy + 2);
-  const flut = Math.sin(fr * 0.3) * 4;
-  c.quadraticCurveTo(hcx - 20, hcy + 4 + flut, hcx - 30, hcy - 2 + flut * 1.4); c.stroke();
   // 腕と刀
   const am = rad(P.arm);
   let hnx = shx + Math.cos(am) * 30, hny = shy + Math.sin(am) * 30;

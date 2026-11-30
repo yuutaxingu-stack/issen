@@ -23,6 +23,26 @@ select pg_temp.expect_err($$select public.event_buy('yata', 'coins')$$, 'まだ�
 select pg_temp.expect_err($$select public.god_event_set('yata', true)$$, '神様だけ');
 select pg_temp.ok((public.event_win('yata') ->> 'got')::int = 0, 'ふだんの勝ちでも羽は出ない');
 
+\echo '--- 準備期間（まず試す人だけ）: 入口は見えるが入れない。勝ちで羽がたまる。品の中身は見せない'
+update public.events set prep_logins = '{aaa,kami}' where id = 'yata';
+select pg_temp.ok((public.event_state('yata') ->> 'prep')::boolean and (public.event_state('yata') ->> 'visible')::boolean, '試す人には準備中として見える');
+select pg_temp.ok(not (public.event_state('yata') ?| array['items', 'bosses', 'costumes', 'ev']), '準備中は品・ボス・衣装の一覧を返さない');
+select pg_temp.ok((public.event_win('yata') ->> 'got')::int = 1, '準備中でも勝てば羽が1枚');
+select pg_temp.ok((public.event_state('yata') ->> 'feathers')::int = 1, '羽がたまっている');
+select pg_temp.expect_err($$select public.event_mini('yata', 50)$$, '準備中');
+select pg_temp.expect_err($$select public.event_boss('yata', '並')$$, '準備中');
+select pg_temp.expect_err($$select public.event_buy('yata', 'coins')$$, '準備中');
+select pg_temp.as_('99999999-9999-9999-9999-999999999999');
+select pg_temp.ok((public.event_state('yata') ->> 'prep')::boolean, '試す人に入れた神様も準備中の見え方になる');
+update public.events set prep_logins = '{}' where id = 'yata';
+select pg_temp.ok(not coalesce((public.event_state('yata') ->> 'prep')::boolean, false), '試す人から外せば神様はふだんどおり');
+select pg_temp.as_('11111111-1111-1111-1111-111111111111');
+select pg_temp.ok((public.event_state('yata') ->> 'visible')::boolean = false, '試す人から外れたふつうの人には見えない');
+update public.events set prep = true where id = 'yata';
+select pg_temp.ok((public.event_state('yata') ->> 'prep')::boolean, 'prep = true で全員が準備中');
+update public.events set prep = false where id = 'yata';
+update public.event_wallet set feathers = 0, earned = 0, win_n = 0, win_date = null where id = '11111111-1111-1111-1111-111111111111';
+
 \echo '--- 神様は公開前でも遊べる'
 select pg_temp.as_('99999999-9999-9999-9999-999999999999');
 select pg_temp.ok((public.event_state('yata') ->> 'visible')::boolean, '神様には見える');

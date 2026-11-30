@@ -30,6 +30,10 @@ create table if not exists public.events (
   created_at timestamptz not null default now()
 );
 alter table public.events enable row level security;
+-- 準備期間（2026-11-30）: 開幕前でも、ふだんの勝ちで羽をためておける。入口は見えるが中には入れない
+--   prep = true で全員が準備期間。prep_logins に入れたログインIDの人だけ先に準備期間を試せる（神様でもその見え方になる）
+alter table public.events add column if not exists prep boolean not null default false;
+alter table public.events add column if not exists prep_logins text[] not null default '{}';
 revoke all on public.events from anon, authenticated;
 insert into public.events (id, name) values ('yata', '八咫降臨') on conflict (id) do nothing;
 -- 2026-11-30 ユーザー指示: ミニゲームは羽の上限なし・回数の制限なし（前の版で作った行も直す）
@@ -152,6 +156,13 @@ language sql stable set search_path = '' as $$
   select e.open and (e.starts_at is null or now() >= e.starts_at) and (e.ends_at is null or now() < e.ends_at);
 $$;
 
+-- 準備期間か（その人にとって）。開幕中・終わった後は準備期間ではない
+create or replace function public.event_prep_for(e public.events, p_uid uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p_uid is not null and not public.event_live(e) and not (e.open and e.ends_at is not null and now() >= e.ends_at)
+     and (e.prep or exists (select 1 from public.profiles pr where pr.id = p_uid and pr.login = any(e.prep_logins)));
+$$;
+
 -- 入ってよいか確かめて、イベントを返す（公開前は神様だけ。終わった後は羽を使えない）
 create or replace function public.event_get(p_ev text) returns public.events
 language plpgsql stable security definer set search_path = '' as $$
@@ -160,6 +171,7 @@ begin
   if me is null then raise exception 'ログインしていません'; end if;
   select * into e from public.events where id = p_ev;
   if not found then raise exception 'そのイベントはありません'; end if;
+  if public.event_prep_for(e, me) then raise exception 'イベントは準備中です（開幕まで羽をためておけます）'; end if;
   if not public.is_god(me) and not public.event_live(e) then
     if e.open and e.ends_at is not null and now() >= e.ends_at then raise exception 'イベントは終わりました'; end if;
     raise exception 'イベントはまだ開かれていません';
@@ -217,6 +229,12 @@ begin
   if not found then return jsonb_build_object('visible', false); end if;
   g := public.is_god(me);
   paid := public.event_settle(p_ev);
+  if public.event_prep_for(e, me) then -- 準備期間: 羽の数と開幕の日だけ。品・ボス・衣装の一覧は出さない
+    insert into public.event_wallet (id, event) values (me, p_ev) on conflict (id, event) do nothing;
+    select * into w from public.event_wallet where id = me and event = p_ev;
+    return jsonb_build_object('visible', true, 'prep', true, 'name', e.name, 'starts', e.starts_at, 'feathers', w.feathers,
+      'win_feather', e.win_feather, 'win_day', e.win_day, 'win_left', case when w.win_date = (now() at time zone 'Asia/Tokyo')::date then greatest(e.win_day - w.win_n, 0) else e.win_day end);
+  end if;
   if not g and not public.event_live(e) then
     return jsonb_build_object('visible', false, 'ended', e.open and e.ends_at is not null and now() >= e.ends_at, 'paid', paid);
   end if;
@@ -286,7 +304,11 @@ create or replace function public.event_win(p_ev text default 'yata') returns js
 language plpgsql security definer set search_path = '' as $$
 declare e public.events; w public.event_wallet; today date := (now() at time zone 'Asia/Tokyo')::date; n int;
 begin
-  begin e := public.event_get(p_ev); exception when others then return jsonb_build_object('got', 0); end;
+  select * into e from public.events where id = p_ev;
+  if not found then return jsonb_build_object('got', 0); end if;
+  if not public.event_prep_for(e, auth.uid()) then -- 準備期間はここで羽をためられる
+    begin e := public.event_get(p_ev); exception when others then return jsonb_build_object('got', 0); end;
+  end if;
   w := public.event_lock(p_ev);
   n := case when w.win_date = today then w.win_n else 0 end;
   if n >= e.win_day then return jsonb_build_object('got', 0); end if;
@@ -372,6 +394,7 @@ end;
 $$;
 
 -- ---------- 呼べる処理 ----------
+revoke all on function public.event_prep_for(public.events, uuid) from public, anon, authenticated;
 revoke all on function public.event_live(public.events), public.event_get(text), public.event_lock(text), public.event_add(text, int), public.event_settle(text) from public, anon, authenticated;
 revoke all on function public.event_state(text), public.event_mini(text, int), public.event_boss(text, text), public.event_win(text), public.event_buy(text, text),
   public.set_costume(text), public.costumes_of(uuid[]), public.god_event_set(text, boolean, timestamptz, timestamptz), public.god_event_feathers(text, int, boolean) from public, anon;

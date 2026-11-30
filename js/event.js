@@ -126,6 +126,7 @@ function drawFigs(){
 
 async function load(){
   try { S = await rpc('event_state', { p_ev: EV }); } catch (e) { S = null; showClosed(N.jp(e)); return; }
+  if (S && S.prep) { showClosed(`八咫降臨は開幕の準備中です。開幕まで、勝つたびに羽がたまります（いまの羽 ${S.feathers}）`); return; }
   if (!S || !S.visible) { showClosed(S && S.ended ? 'イベントは終わりました' + (S.paid ? `。残りの羽を ${S.paid} 銭に替えました` : '') : 'イベントはまだ開かれていません'); return; }
   $('loading').hidden = true; $('ev').hidden = false;
   if (S.paid) msg(`残りの羽を ${S.paid} 銭に替えました`);

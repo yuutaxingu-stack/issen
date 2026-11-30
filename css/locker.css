@@ -1,4 +1,4 @@
-/* ロッカー（刀帳と衣装、まず神様だけ・js/locker.js） */
+/* ロッカー（刀帳と衣装・js/locker.js） */
 #locker{position:fixed;inset:0;z-index:15;background:#0e0f0c;color:#e9e2cf;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;}
 #locker .ltabs{margin:2px 0 6px;}
 #locker #g_book{margin-top:4px;}
@@ -6,7 +6,6 @@
 #locker.cos .gwrap{height:100%;display:flex;flex-direction:column;}
 #l_cos{flex:1;min-height:0;margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));}
 #l_frame{display:block;width:100%;height:100%;border:0;background:#0c0b0e;}
-body.locker #m_book, body.locker #m_costume{display:none!important;}
 #locker .ltabs{flex:none;}
 #locker.cos #l_cos{flex:1 1 auto;display:flex;}
 #locker.cos #l_frame{flex:1;height:auto;}

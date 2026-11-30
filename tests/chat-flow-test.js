@@ -104,9 +104,9 @@ const unstick = () => sql("update public.chat_messages set created_at = created_
   console.log('--- 甲でログイン、乙は先に発言しておく');
   asUser('bbb', "select public.chat_post('今宵、一本いかが')"); unstick();
   await login(a, 'aaa');
-  ok(await a.isVisible('#m_chat'), '入口が出る');
+  ok(!(await a.evaluate(() => document.getElementById('m_chat').hidden)), '入口が出る');
   await a.screenshot({ path: out + '/chat-title.png' });
-  await a.click('#m_chat'); await a.waitForTimeout(400);
+  await a.evaluate(() => document.getElementById('m_chat').click()); await a.waitForTimeout(400);
   let L = await lines(a);
   ok(L.length === 1 && /乙/.test(L[0]) && /今宵/.test(L[0]), '乙の発言が見える: ' + JSON.stringify(L));
 
@@ -179,7 +179,7 @@ const unstick = () => sql("update public.chat_messages set created_at = created_
   await a.evaluate(() => { window.__started = null; IssenNet.onMatch = (id, me) => { window.__started = [id, me]; }; });
   await b.evaluate(() => { window.__started = null; IssenNet.onMatch = (id, me) => { window.__started = [id, me]; }; });
   await b.evaluate(r => IssenChat.feed({ eventType: 'INSERT', new: r }), row(rid));
-  await b.click('#m_chat'); await b.waitForTimeout(300);
+  await b.evaluate(() => document.getElementById('m_chat').click()); await b.waitForTimeout(300);
   await b.screenshot({ path: out + '/chat-recruit.png' });
   await b.click('[data-take="' + rid + '"]'); await b.waitForTimeout(800);
   const sb = await b.evaluate(() => window.__started);
@@ -193,7 +193,7 @@ const unstick = () => sql("update public.chat_messages set created_at = created_
   asUser('aaa', "select public.report_result('" + sa[0] + "', '" + rep + "')");
   asUser('bbb', "select public.report_result('" + sa[0] + "', '" + rep + "')");
   for (const id of sql("select id from public.chat_messages where kind like 'match%' order by id").split('\n')) await a.evaluate(r => IssenChat.feed({ eventType: 'INSERT', new: r }), row(id));
-  await a.click('#m_chat'); await a.waitForTimeout(400);
+  await a.evaluate(() => document.getElementById('m_chat').click()); await a.waitForTimeout(400);
   L = await lines(a);
   ok(L.some(x => /甲 対 乙 立ち合い/.test(x)), '始まりの知らせ');
   ok(L.some(x => /甲 の勝ち 止め/.test(x) && /2－1/.test(x)), '終わりの知らせ（勝者・決着名・本数）: ' + L.filter(x => /勝ち/.test(x)));

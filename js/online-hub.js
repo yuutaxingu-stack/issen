@@ -1,16 +1,15 @@
 /* =====================================================================
-   一閃 オンラインと寄合を一つの画面に（まず神様だけ）
+   一閃 オンラインと寄合を一つの画面に（2026-11-30 全員へ）
    左にオンライン（相手求む・仲間の一覧）、右に寄合（皆で／密書）。
    名前・ID・ログアウト・招待コード・フレンド申請は「身支度」にたたむ。
    中身はこれまでの online-ui.js と chat.js のまま。ここでは並べ方と入口だけを変える。
-   全員に出すときは hubOn() の神様の条件を外し、タイトルの寄合ボタンを消す。
    ===================================================================== */
 (function(){
   const N = window.IssenNet, $ = id => document.getElementById(id);
   const on = $('online'), ch = $('chat'), main = $('o_main');
   if (!N || !on || !ch || !main) return;
   const chat = () => window.IssenChat;
-  const hubOn = () => !!(N.user && N.isGod && N.isGod());
+  const hubOn = () => !!N.user;
   const body = document.body;
 
   /* ---------- 部品 ---------- */
@@ -70,7 +69,7 @@
   /* ---------- 表示のそろえ ---------- */
   function sync(){
     const god = hubOn();
-    body.classList.toggle('ohubgod', god);
+    body.classList.toggle('ohub', god);
     hub.hidden = !joined(); prep.hidden = !joined();
     if (joined()) {
       const rec = $('c_rec'), ob = $('oh_rec');

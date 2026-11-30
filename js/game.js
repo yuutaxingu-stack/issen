@@ -1321,12 +1321,10 @@ function updateUI(){
   document.querySelector('#pausep h2').textContent=G.mode==='online'?'退出しますか':'一時停止';
   document.getElementById('ps_resume').textContent=G.mode==='online'?'続ける（試合は止まりません）':'続ける';
   document.getElementById('ps_title').textContent=G.mode==='online'?'退出してタイトルへ':'タイトルへ戻る';
-  menuEl.hidden=!menuOn; if(!menuOn) closePick(); setPlayMenu(GOD);
+  menuEl.hidden=!menuOn; if(!menuOn) closePick();
   document.getElementById('m_meta').textContent='所持 '+(GOD?'無限':coinTxt(WALLET.coins))+' 銭・玉鋼 '+(WALLET.steel||0)+'　・　刀帳 '+KATANA.filter(k=>katSeen(k)&&ARM.owned[k.id]).length+'/'+KATANA.filter(katSeen).length+'　・　CPU戦 最高 '+WALLET.best+'人抜き'+(ACCT?'　・　アカウントに保存中':'');
 }
-document.getElementById('m_cpu').addEventListener('click',()=>{ ensureAudio(); startMatch('cpu'); });
-document.getElementById('m_vs').addEventListener('click',()=>{ ensureAudio(); startMatch('vs'); });
-/* 遊ぶボタンの統合（神様だけ先に）: 一閃 / 新・一閃（CPU戦・稽古）/ 二人戦（一閃・新・一閃） */
+/* 遊ぶボタン: 一閃 / 新・一閃（CPU戦・稽古）/ 二人戦（一閃・新・一閃）（2026-11-30 全員へ） */
 const pickEl=document.getElementById('m_pick');
 // 別のページへ行くときは毎回ちがう印（r=）を付けて、端末に残った古いページではなく最新を読む
 function goPage(u){ location.href=u+(u.indexOf('?')<0?'?':'&')+'r='+Date.now().toString(36); }
@@ -1335,10 +1333,6 @@ const PICKS={
   new:[['CPU戦','一本勝負で勝ち抜く',()=>{goPage('action.html?m=cpu');}],['稽古','技とフレームの確かめ',()=>{goPage('action.html?m=train');}]],
   two:[['一閃','居合と見切りの果たし合い',()=>{ensureAudio();startMatch('vs');}],['新・一閃','動いて斬り合う',()=>{goPage('action.html?m=vs');}]]
 };
-function setPlayMenu(on){
-  ['m_issen','m_new','m_two'].forEach(id=>{document.getElementById(id).hidden=!on;});
-  ['m_cpu','m_vs','m_action'].forEach(id=>{document.getElementById(id).hidden=on;});
-}
 function closePick(){ if(pickEl.hidden) return; pickEl.hidden=true; pickEl.innerHTML=''; menuEl.querySelectorAll('.mb.open').forEach(b=>b.classList.remove('open')); }
 function openPick(btn){
   const kind=btn.dataset.pick, was=btn.classList.contains('open'); closePick(); if(was) return;
@@ -1355,7 +1349,6 @@ document.getElementById('m_two').addEventListener('click',e=>{ e.stopPropagation
 document.addEventListener('click',e=>{ if(!pickEl.hidden&&!e.target.closest('#m_pick')&&!e.target.closest('.mb.open')) closePick(); });
 window.addEventListener('keydown',e=>{ if(e.key==='Escape') closePick(); });
 document.getElementById('m_gacha').addEventListener('click',()=>openGacha('pull'));
-document.getElementById('m_book').addEventListener('click',()=>openGacha('book'));
 document.getElementById('g_back').addEventListener('click',()=>closeGacha());
 
 /* ---------- 刀ガチャと刀帳 ---------- */

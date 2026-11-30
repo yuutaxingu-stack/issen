@@ -1,9 +1,8 @@
 /* =====================================================================
-   一閃 ロッカー（2026-11-30、まず神様だけ）: 刀帳と衣装を一つの画面に
+   一閃 ロッカー（2026-11-30）: 刀帳と衣装を一つの画面に
    * 「刀帳」… これまでの刀帳（game.js の IssenBook で一覧と刀の札をこの画面へ移す）
-   * 「衣装」… 衣装屋のページ（costume.html?embed=1）をそのまま中に開く
+   * 「衣装」… 衣装屋のページ（costume.html?embed=1）をそのまま中に開く。衣装屋が見える人だけ（event-entry.js が m_costume で決める。公開前は神様だけ）
    閉じたら銭・玉鋼を読み直す（衣装を買うと減るため）。
-   全員に出すときは on() の神様の条件を外し、タイトルの刀帳・衣装ボタンを消す。
    ===================================================================== */
 (function(){
   const N = window.IssenNet, $ = id => document.getElementById(id);
@@ -14,9 +13,11 @@
     set(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
   };
   let tab = store.get('issen-locker-tab', 'kat'), dirty = false;
-  const on = () => !!(N && N.user && N.isGod && N.isGod());
+  const cosOk = () => { const b = $('m_costume'); return !!b && !b.hidden; };
 
   function render(){
+    const ok = cosOk(); if (!ok && tab === 'cos') tab = 'kat';
+    el.querySelector('.ltabs').hidden = !ok;
     el.querySelectorAll('.ltabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     $('l_cos').hidden = tab !== 'cos';
     el.classList.toggle('cos', tab === 'cos');
@@ -43,9 +44,8 @@
   }));
 
   function sync(){
-    const g = on();
-    document.body.classList.toggle('locker', g);
-    $('m_locker').hidden = !g;
+    const ok = cosOk(), s = $('m_locker_s'); if (s) s.textContent = ok ? '刀帳と衣装' : '集めた刀・玉鋼で鍛える';
+    if (!el.hidden && !ok && tab === 'cos') render();
   }
   if (N && N.on) N.on(sync); setInterval(sync, 1500); sync();
   window.IssenLocker = { open, close };

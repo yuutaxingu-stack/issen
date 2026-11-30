@@ -22,21 +22,18 @@
 <div id="menu" hidden>
   <div class="meta" id="m_meta"></div>
   <div class="mrow">
-    <button type="button" id="m_issen" class="mb pri" hidden><span class="mk">一閃</span><span class="ms">CPU戦・勝ち抜き</span></button>
-    <button type="button" id="m_new" class="mb" hidden data-pick="new"><span class="mk">新・一閃</span><span class="ms">CPU戦・稽古</span></button>
-    <button type="button" id="m_two" class="mb" hidden data-pick="two"><span class="mk">二人戦</span><span class="ms">向かい合って一台で</span></button>
-    <button type="button" id="m_cpu" class="mb pri"><span class="mk">CPU戦</span><span class="ms">勝ち抜き</span></button>
-    <button type="button" id="m_vs" class="mb"><span class="mk">二人対戦</span><span class="ms">向かい合って一台で</span></button>
-    <button type="button" id="m_action" class="mb" onclick="(window.IssenGo||function(u){location.href=u})('action.html')"><span class="mk">新・一閃</span><span class="ms">動いて斬り合う</span></button>
+    <button type="button" id="m_issen" class="mb pri"><span class="mk">一閃</span><span class="ms">CPU戦・勝ち抜き</span></button>
+    <button type="button" id="m_new" class="mb" data-pick="new"><span class="mk">新・一閃</span><span class="ms">CPU戦・稽古</span></button>
+    <button type="button" id="m_two" class="mb" data-pick="two"><span class="mk">二人戦</span><span class="ms">向かい合って一台で</span></button>
+    <button type="button" id="m_online" class="mb"><span class="mk">オンライン</span><span class="ms" id="m_online_s">仲間と寄合</span></button>
     <button type="button" id="m_event" class="mb ev" hidden onclick="(window.IssenGo||function(u){location.href=u})('event.html')"><span class="mk">八咫降臨</span><span class="ms" id="m_event_s">イベント</span></button>
     <button type="button" id="m_gacha" class="mb"><span class="mk">ガチャ</span><span class="ms">銭で引く</span></button>
-    <button type="button" id="m_costume" class="mb" hidden onclick="(window.IssenGo||function(u){location.href=u})('costume.html')"><span class="mk">衣装</span><span class="ms" id="m_costume_s">着替える・買う</span></button>
-    <button type="button" id="m_locker" class="mb" hidden><span class="mk">ロッカー</span><span class="ms">刀帳と衣装</span></button>
-    <button type="button" id="m_book" class="mb"><span class="mk">刀帳</span><span class="ms">集めた刀・玉鋼で鍛える</span></button>
+    <button type="button" id="m_locker" class="mb"><span class="mk">ロッカー</span><span class="ms" id="m_locker_s">刀帳と衣装</span></button>
     <button type="button" id="m_zukan" class="mb"><span class="mk">図鑑</span><span class="ms">決着と二つ名の条件</span></button>
-    <button type="button" id="m_online" class="mb"><span class="mk">オンライン</span><span class="ms" id="m_online_s">フレンドと対戦</span></button>
     <button type="button" id="m_rank" class="mb"><span class="mk">ランキング</span><span class="ms">戦闘力・勝ち抜き・刀帳</span></button>
-    <button type="button" id="m_chat" class="mb" hidden><span class="mk">寄合<span id="m_chat_b" class="cbadge" hidden></span></span><span class="ms" id="m_chat_s">フレンドと話す</span></button>
+    <!-- 見えない札: 衣装屋が見えるか（event-entry.js が決める。ロッカーの衣装の頁に使う）と、寄合の未読（オンラインに写す） -->
+    <button type="button" id="m_costume" class="mb mhide" hidden><span class="mk">衣装</span><span class="ms" id="m_costume_s">着替える・買う</span></button>
+    <button type="button" id="m_chat" class="mb mhide" hidden><span class="mk">寄合<span id="m_chat_b" class="cbadge" hidden></span></span><span class="ms" id="m_chat_s">フレンドと話す</span></button>
   </div>
   <div class="mpick" id="m_pick" hidden role="menu"></div>
 </div>

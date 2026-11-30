@@ -91,11 +91,11 @@ async function signup(p, login, code){
   const a = await mk(browser);
   ok(await a.isHidden('#online') && await a.isVisible('#pf_corner [data-go="news"]'), '開いた時はタイトル（お知らせは読める）');
   ok(await a.evaluate(() => document.getElementById('menu').classList.contains('locked')), 'タイトルのボタンが薄くなる');
-  await a.click('#m_cpu'); await a.waitForTimeout(400);
+  await a.click('#m_issen'); await a.waitForTimeout(400);
   ok(await a.evaluate(() => __issen.G.mode === 'title') && await a.isVisible('#online') && await a.isVisible('#o_gate'), 'CPU戦を押しても始まらず、登録画面と「招かれた人だけ」の案内が出る');
   await a.screenshot({ path: OUT + '/invite-gate.png' });
   await a.click('#o_back');
-  await a.click('#m_vs'); await a.waitForTimeout(300);
+  await a.click('#m_two'); await a.click('#m_pick .mpb[data-i="0"]'); await a.waitForTimeout(300);
   ok(await a.evaluate(() => __issen.G.mode === 'title'), '二人対戦も始まらない');
   await a.click('#o_back');
   await a.click('#m_gacha'); await a.waitForTimeout(300);
@@ -137,7 +137,7 @@ async function signup(p, login, code){
   ok(r.user, 'もらったコードで登録できる（小文字・空白入りでも） ' + r.msg);
   await a.waitForTimeout(300);
   ok(await a.isHidden('#online') && !(await a.evaluate(() => document.getElementById('menu').classList.contains('locked'))), '登録するとタイトルに戻り、遊べる');
-  await a.click('#m_cpu'); await a.waitForTimeout(500);
+  await a.click('#m_issen'); await a.waitForTimeout(500);
   ok(await a.evaluate(() => __issen.G.mode === 'cpu'), 'CPU戦が始まる');
 
   const b = await mk(browser);

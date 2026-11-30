@@ -26,7 +26,7 @@ create table if not exists public.events (
   mini_min int not null default 3,              -- ミニゲーム1回の羽（下限・上限）
   mini_max int not null default 0,              -- 1回で羽の上限（0 = 上限なし）
   win_feather int not null default 1,           -- ふだんの勝ち（CPU戦・ネット対戦）1回の羽
-  win_day int not null default 30,              -- ふだんの勝ちで羽がもらえるのは1日何回まで
+  win_day int not null default 0,               -- ふだんの勝ちで羽がもらえるのは1日何回まで（0 なら上限なし）
   created_at timestamptz not null default now()
 );
 alter table public.events enable row level security;
@@ -233,7 +233,7 @@ begin
     insert into public.event_wallet (id, event) values (me, p_ev) on conflict (id, event) do nothing;
     select * into w from public.event_wallet where id = me and event = p_ev;
     return jsonb_build_object('visible', true, 'prep', true, 'name', e.name, 'starts', e.starts_at, 'feathers', w.feathers,
-      'win_feather', e.win_feather, 'win_day', e.win_day, 'win_left', case when w.win_date = (now() at time zone 'Asia/Tokyo')::date then greatest(e.win_day - w.win_n, 0) else e.win_day end);
+      'win_feather', e.win_feather, 'win_day', e.win_day, 'win_left', case when e.win_day <= 0 then null when w.win_date = (now() at time zone 'Asia/Tokyo')::date then greatest(e.win_day - w.win_n, 0) else e.win_day end);
   end if;
   if not g and not public.event_live(e) then
     return jsonb_build_object('visible', false, 'ended', e.open and e.ends_at is not null and now() >= e.ends_at, 'paid', paid);
@@ -299,7 +299,7 @@ begin
 end;
 $$;
 
--- ふだんの勝ち（CPU戦・ネット対戦）。同じ端末の二人対戦は呼ばない。イベントの間だけ、1日 win_day 回まで
+-- ふだんの勝ち（CPU戦・ネット対戦）。同じ端末の二人対戦は呼ばない。イベントの間と準備期間だけ。1日 win_day 回まで（0 なら上限なし）
 create or replace function public.event_win(p_ev text default 'yata') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare e public.events; w public.event_wallet; today date := (now() at time zone 'Asia/Tokyo')::date; n int;
@@ -311,7 +311,7 @@ begin
   end if;
   w := public.event_lock(p_ev);
   n := case when w.win_date = today then w.win_n else 0 end;
-  if n >= e.win_day then return jsonb_build_object('got', 0); end if;
+  if e.win_day > 0 and n >= e.win_day then return jsonb_build_object('got', 0); end if; -- 0 なら上限なし
   update public.event_wallet set win_date = today, win_n = n + 1 where id = auth.uid() and event = p_ev;
   return jsonb_build_object('got', e.win_feather, 'feathers', public.event_add(p_ev, e.win_feather));
 end;

@@ -15,7 +15,7 @@
     const d = PREP.starts ? new Date(PREP.starts) : null;
     m.innerHTML = `<div class="evp"><p class="evp-k">八咫降臨</p><p class="evp-h">開幕の準備中</p>` +
       `<p>${d ? `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}時に開幕。` : '開幕はまもなく。'}それまでは中に入れません。</p>` +
-      `<p>開幕までのあいだも、勝つたびに羽が ${PREP.win_feather} 枚たまります（1日 ${PREP.win_day} 枚まで、今日あと ${PREP.win_left} 枚）。ためた羽は開幕してからそのまま使えます。</p>` +
+      `<p>開幕までのあいだも、勝つたびに羽が ${PREP.win_feather} 枚たまります${PREP.win_day > 0 ? `（1日 ${PREP.win_day} 枚まで、今日あと ${PREP.win_left} 枚）` : ''}。ためた羽は開幕してからそのまま使えます。</p>` +
       `<p class="evp-f">いまの羽　<b>${PREP.feathers}</b></p><button type="button" data-x>閉じる</button></div>`;
     m.hidden = false; e.stopPropagation();
   };

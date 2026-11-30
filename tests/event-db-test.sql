@@ -79,6 +79,12 @@ select pg_temp.ok((public.event_mini('yata', 900) ->> 'got')::int = 15, '数を�
 update public.events set mini_day = 0, mini_max = 0 where id = 'yata';
 select pg_temp.ok((public.event_win('yata') ->> 'got')::int = 1, 'ふだんの勝ちで1羽');
 select pg_temp.ok((public.event_state('yata') ->> 'feathers')::int = 57, '羽は 10+20+7+4+15+1 = 57');
+update public.event_wallet set win_n = 500 where id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.ok((public.event_win('yata') ->> 'got')::int = 1, 'ふだんの勝ちは1日の上限なし（500回目でも1羽）');
+update public.events set win_day = 30 where id = 'yata';
+select pg_temp.ok((public.event_win('yata') ->> 'got')::int = 0, '数を入れれば1日の上限が戻る');
+update public.events set win_day = 0 where id = 'yata';
+update public.event_wallet set feathers = feathers - 1, earned = earned - 1, win_n = 1 where id = '11111111-1111-1111-1111-111111111111';
 select pg_temp.expect_err($$select public.event_buy('yata', 'c_tengu')$$, '羽が足りません');
 select pg_temp.expect_err($$select public.set_costume('jingasa')$$, '持っていません');
 update public.event_wallet set feathers = 400 where id = '11111111-1111-1111-1111-111111111111';

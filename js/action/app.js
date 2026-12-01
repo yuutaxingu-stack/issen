@@ -1720,7 +1720,7 @@ function onStep(inp, resim, f){
     if (!resim) for (const p of sim.p) recordTrail(p);
   } else if (L.ph === 'fin') {
     if (++L.t > 200) { const r = sim.result; L.log.push({ name: r.name, tier: r.tier, winner: r.winner });
-      if (r.matchOver) L.ph = 'over'; else { sim.resetRound(); L.ph = 'intro'; L.t = 0; } }
+      if (r.matchOver) { L.ph = 'over'; L.of = f; } else { sim.resetRound(); L.ph = 'intro'; L.t = 0; } } // L.of = 試合が終わったコマ
   }
   ON.hashes[f] = (sim.hash() ^ Math.imul(L.log.length + 1, 40503) ^ Math.imul(L.t + 7, 2654435761)) >>> 0; // ずれの検出用
   if (f % 600 === 0) for (const k in ON.hashes) if (k < f - 1200) delete ON.hashes[k];
@@ -1754,7 +1754,9 @@ function onlineTick(){
   ON.wait = behind > 2 && !np.canAdvance() ? ON.wait + 1 : 0;
   ON.msg = ON.wait > 20 ? '通信待ち…' : ON.extMsg || '';
   // 決着がもう巻き戻らなくなったら、結果を知らせる
-  if (ON.L.ph === 'over' && !ON.done && np.confirmed() >= np.frame - 1) {
+  // （試合が終わったコマが確定すれば十分。前は「今のコマまで全部確定」を待っていたので、
+  //   相手の入力が少しでも遅れて届く本物の通信ではいつまでも満たされず、決着の画面で止まっていた）
+  if (ON.L.ph === 'over' && !ON.done && np.confirmed() >= ON.L.of) {
     ON.done = true; GAME.log = ON.L.log;
     for (const l of ON.L.log) if (l.winner === ON.me) recordOnlineWin(l);
     showOver(true);

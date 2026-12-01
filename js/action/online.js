@@ -169,7 +169,8 @@
     const rep = { h: log.map(x => x.name + ':' + (x.winner < 0 ? '-' : x.winner)), s: wins };
     const sub = $('ov_s');
     const note = s => { const e = document.createElement('div'); e.className = 'onote'; e.textContent = s; sub.after(e); return e; };
-    const { data, error } = await N.sb.rpc('report_result', { p_id: MATCH, p_report: rep });
+    st.repP = N.sb.rpc('report_result', { p_id: MATCH, p_report: rep });
+    const { data, error } = await st.repP;
     send({ k: 'rep' });
     if (error) return note('結果を記録できませんでした');
     if (data === 'waiting') { // 相手の報告を待つ（相手が報告したら「rep」が届く）
@@ -200,9 +201,11 @@
     try { if (st.dc) st.dc.close(); if (st.pc) st.pc.close(); } catch (e) {}
   }
   function leave(why){
+    if (!st.ended && st.started) try { flush(); } catch (e) {} // 相手が決着を確かめられるよう、自分の入力を送りきってから出る
     if (!st.ended && !st.reported && st.started) { send({ k: 'bye' }); N.sb.rpc('leave_match', { p_id: MATCH }); }
-    stopAll();
-    if (st.ch) { const c = st.ch; st.ch = null; setTimeout(() => { N.sb.removeChannel(c); home(); }, 150); } else home();
+    const wait = st.repP && !st.ended ? Promise.race([st.repP, new Promise(r => setTimeout(r, 4000))]) : null; // 結果の報告が届くのを待ってから出る
+    const go = () => { stopAll(); if (st.ch) { const c = st.ch; st.ch = null; setTimeout(() => { N.sb.removeChannel(c); home(); }, 150); } else home(); };
+    if (wait) { const b = $('ov_menu'); if (b) { b.disabled = true; b.textContent = '記録しています…'; } wait.then(go, go); } else go();
   }
   function gone(msg){
     if (st.ended) return;

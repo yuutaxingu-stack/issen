@@ -122,4 +122,32 @@ for (const [bx, D, want] of [[900, 146, 9], [900, 100, 9], [A.WALL_L / A.FP + 16
   for (let k = 0; k < 300; k++) { let ib = ai.input(s); if (k === 0) ib = I({ A: 1 }); s.step([I(), ib]); for (const e of s.ev) if (e.t === 'hit' && e.by === 1) h.push(e.mv); s.ev = []; }
   ok(h.length >= want && h.includes('haneX'), `⑤ 弱斬り（${D}px${want === 5 ? '・端の近く' : ''}）から ${h.length}連撃: ${h.join(' ')}`);
 }
+// ⑥ 立ち回りの羽跳は先端（一度目の跳びの7〜8コマ目）で当てる
+B.T.poke = true;
+{ const k = {}; let all = 0, tip = 0;
+  for (const D of [200, 260, 300, 340, 380, 420, 500]) for (let n = 0; n < 6; n++) {
+    const s = sim(600, 600 + D), ai = new B.ZetsuAI(1, rnd);
+    for (let f = 0; f < 400; f++) { const prev = ai.lastHane; const ib = ai.input(s); if (ai.lastHane !== prev) { all++; if (ai.lastHane.k >= B.T.tipK) tip++; k[ai.lastHane.k] = (k[ai.lastHane.k] || 0) + 1; } s.step([I(), ib]); s.ev = []; }
+  }
+  ok(all >= 20 && tip / all >= 0.8, `⑥ 立ち回りの羽跳 ${all}回のうち先端 ${tip}回（当たるコマ ${JSON.stringify(k)}）`);
+}
+// ⑥ ガードされて反撃された・出だしを潰されたら、撃つ回数を減らす
+{ const ai = new B.ZetsuAI(1, rnd), o = { st: 'idle', hold: 0 };
+  const f = (fr, st, mv, mvf, x) => ai.watchHane({ frame: fr, p: [o, Object.assign({ st, mv, mvf, hitDone: false, haneBlk: false }, x)] });
+  f(1, 'atk', 'hane', 3); f(2, 'hit', null, 0); const r1 = ai.haneRate;
+  f(10, 'atk', 'hane', 20, { haneBlk: true }); f(20, 'land', null, 0); f(30, 'hit', null, 0); const r2 = ai.haneRate;
+  f(200, 'idle', null, 0); f(201, 'hit', null, 0);
+  ok(r1 === 0.5 && r2 === 0.25 && ai.haneRate === 0.25, `⑥ 潰された→${r1}、ガード後に反撃された→${r2}、関係ない被弾→${ai.haneRate}`);
+}
+// ⑦ 弱斬りをガードされたら二段目で止める。三段目で削り切れるときだけ三段目
+B.T.hane = false;
+for (const gd0 of [10000, 1600]) {
+  const st = { jab1: 0, jab2: 0, jab3: 0, brk: 0, bad: 0 };
+  for (let n = 0; n < 10; n++) { const s = sim(700, 800), ai = new B.ZetsuAI(1, rnd); s.p[0].gd = gd0;
+    for (let k = 0; k < 300; k++) { const g = s.p[0].gd, gs = s.p[0].st; s.step([I({ G: 1 }), ai.input(s)]);
+      for (const e of s.ev) { if (e.t === 'start' && e.p === 1 && st[e.mv] !== undefined) { st[e.mv]++; if (e.mv === 'jab3' && gs !== 'stun' && g > A.MV.jab3.gd) st.bad++; } if (e.t === 'break' && e.by === 1) st.brk++; } s.ev = []; } }
+  if (gd0 === 10000) ok(st.jab2 >= 20 && st.jab2 >= st.jab1 - 2 && st.bad === 0, `⑦ ガードされた弱斬り: 一段目${st.jab1}・二段目${st.jab2}・削り切れないのに三段目${st.bad}`);
+  else ok(st.brk >= 5 && st.bad === 0, `⑦ 三段目で削り切れるなら撃つ: ガードを割った ${st.brk}回`);
+}
+B.T.hane = true;
 process.exit(fail ? 1 : 0);

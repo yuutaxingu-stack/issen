@@ -147,3 +147,16 @@ body.ojoin #o_list .obtn{padding:6px 9px;font-size:12.5px;}
 @media (max-width:900px){ body.ojoin #o_list .obtn{padding:6px 7px;font-size:12px;} }
 body.ojoin #online .gtop .gback{white-space:nowrap;padding-left:10px;padding-right:10px;}
 
+
+/* ランク／カジュアルの選択（match-kind.sql） */
+.okind{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:6px 0 4px;font-size:12px;}
+.okind .okk{letter-spacing:.18em;opacity:.6;margin-right:2px;}
+.okind button{font-family:var(--ui);font-size:13px;padding:5px 12px;border-radius:4px;border:1px solid rgba(233,226,207,.3);background:none;color:#e9e2cf;cursor:pointer;opacity:.6;}
+.okind button.on{opacity:1;border-color:#e8c35a;color:#f4e3b0;}
+.okind .okn{opacity:.55;font-size:11px;letter-spacing:.04em;}
+.okindtag{display:inline-block;margin:0 4px;padding:0 6px;border:1px solid currentColor;border-radius:3px;font-size:.85em;opacity:.85;}
+/* 決着のあとの再戦（一閃） */
+#o_re{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 9vh);transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;align-items:center;gap:6px;font-family:var(--ui);color:#e9e2cf;text-align:center;}
+#o_re .obtn{font-size:15px;padding:9px 22px;letter-spacing:.12em;background:rgba(18,22,19,.7);}
+#o_re .obtn.pri{background:#a8322a;}
+#o_re .ore_s{font-size:12px;opacity:.75;text-shadow:0 1px 3px #000;min-height:1em;}

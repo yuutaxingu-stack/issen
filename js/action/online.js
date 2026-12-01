@@ -8,6 +8,7 @@
      hello {name, kit, kat, mei, tier, seen} / ping・pong（時計合わせ）/ ready・start（始める時刻）
      i {n: 通し番号, h: ここまでのコマを送った, c: [[コマ, 入力], …] 変わった所だけ, fr: 今のコマ}
      x {f, h}（盤面の要約。ずれの検出）/ sig（WebRTC のつなぎ方）/ bye（退出）
+     re / go {id} / out（決着のあとの再戦: 押した / 次の試合 / 戻った）
    勝ち負けは二人の端末が同じ計算で出し、最後にサーバーで照らし合わせる（report_result）。戦闘力にも数える。
    ===================================================================== */
 (function(){
@@ -37,10 +38,10 @@
   async function start(){
     if (!N.user) return cover('ログインしていません', '一閃のタイトルの「オンライン」からログインしてください', true);
     cover('対戦の準備中', '相手を待っています…', true);
-    const row = await N.sb.from('matches').select('id,p0,p1,seed,status').eq('id', MATCH).maybeSingle();
+    const row = await N.sb.from('matches').select('*').eq('id', MATCH).maybeSingle();
     if (row.error || !row.data) return cover('対戦の部屋が見つかりませんでした', '', true);
     if (row.data.status !== 'playing') return cover('この対戦はもう終わっています', '', true);
-    st.oppId = ME === 0 ? row.data.p1 : row.data.p0;
+    st.oppId = ME === 0 ? row.data.p1 : row.data.p0; st.row = row.data;
     const k = AP.myKat();
     st.mine = { name: N.profile ? N.profile.name : 'あなた', kit: k.kit, kat: k.id, mei: k.mei, tier: k.tier, roll: k.dashRoll ? 1 : 0 };
     st.ch = N.sb.channel('match:' + MATCH, { config: { private: true, broadcast: { self: false, ack: false } } });
@@ -97,6 +98,9 @@
       case 'sig': rtcSignal(m.d); break;
       case 'rep': if (st.check) st.check(); break;
       case 'bye': if (!st.ended) gone('相手が退出しました。この試合は記録しません'); break;
+      case 're': st.reOpp = true; reDraw(); if (st.reMe) reAsk(); break;
+      case 'go': if (st.reMe && m.id) reGo(String(m.id)); break;
+      case 'out': st.reOut = true; reDraw(); break;
     }
   }
   function applyIn(m){
@@ -183,8 +187,10 @@
     finishNote(data, note);
   }
   async function finishNote(status, note){
+    if (status === 'done' || status === 'void') reShow();
     if (status === 'void') return note('二人の結果が食い違ったため、この試合は無効になりました');
     if (status !== 'done') return;
+    if (st.row && st.row.kind === 'casual') return note('カジュアルマッチ（戦闘力は動きません）');
     for (let i = 0; i < 4; i++) {
       const { data, error } = await N.sb.rpc('match_rating', { p_id: MATCH });
       if (error) break;
@@ -192,6 +198,38 @@
       await new Promise(r => setTimeout(r, 800));
     }
     note('この試合を記録しました');
+  }
+
+  /* ---------- 再戦: 二人とも「再戦」を押したら同じ相手ともう一戦（ランクは2回まで） ---------- */
+  function reShow(){
+    if (st.reShown || st.ended || !N.rematchLeft(st.row)) return; st.reShown = true;
+    const b = $('ov_again'); b.hidden = false;
+    st.reNote = document.createElement('div'); st.reNote.className = 'onote'; $('ov_s').after(st.reNote);
+    b.onclick = () => {
+      if (st.reMe || st.reOut) return;
+      st.reMe = true; send({ k: 're' }); reAsk(); reDraw();
+      let n = 0; const t = setInterval(() => { if (st.reGone || st.ended || ++n > 20) { clearInterval(t); if (n > 20 && !st.reGone) { st.reOut = true; reDraw('返事がありませんでした'); } return; } reAsk(); }, 3000);
+      st.timers.push(t);
+    };
+    reDraw();
+  }
+  function reDraw(msg){
+    if (!st.reShown) return;
+    const left = N.rematchLeft(st.row), b = $('ov_again');
+    b.textContent = st.reMe ? '再戦を申し込み中' : '再戦' + (left === Infinity ? '' : '（あと' + left + '回）');
+    b.disabled = st.reMe || st.reOut;
+    st.reNote.textContent = msg || (st.reOut ? '相手は戻りました' : st.reMe && st.reOpp ? '始めています…' : st.reMe ? '相手の返事を待っています' : st.reOpp ? N.nameOf(st.oppId) + 'さんが再戦を望んでいます' : (st.row && st.row.kind === 'casual' ? 'カジュアルマッチ' : 'ランクマッチ'));
+  }
+  async function reAsk(){
+    if (st.reBusy || st.reGone) return; st.reBusy = true;
+    try { const nid = await N.rematch(MATCH); if (nid) reGo(nid); }
+    catch (e) { st.reOut = true; reDraw(e.message); }
+    st.reBusy = false;
+  }
+  function reGo(nid){
+    if (st.reGone) return; st.reGone = true;
+    send({ k: 'go', id: nid }); rt({ k: 'go', id: nid });
+    setTimeout(() => { stopAll(); location.href = 'action.html?match=' + encodeURIComponent(nid) + '&me=' + ME + '&r=' + Date.now().toString(36); }, 250);
   }
 
   /* ---------- 終わり方 ---------- */
@@ -203,6 +241,7 @@
   function leave(why){
     if (!st.ended && st.started) try { flush(); } catch (e) {} // 相手が決着を確かめられるよう、自分の入力を送りきってから出る
     if (!st.ended && !st.reported && st.started) { send({ k: 'bye' }); N.sb.rpc('leave_match', { p_id: MATCH }); }
+    else if (!st.ended && st.reported && !st.reGone) send({ k: 'out' });
     const wait = st.repP && !st.ended ? Promise.race([st.repP, new Promise(r => setTimeout(r, 4000))]) : null; // 結果の報告が届くのを待ってから出る
     const go = () => { stopAll(); if (st.ch) { const c = st.ch; st.ch = null; setTimeout(() => { N.sb.removeChannel(c); home(); }, 150); } else home(); };
     if (wait) { const b = $('ov_menu'); if (b) { b.disabled = true; b.textContent = '記録しています…'; } wait.then(go, go); } else go();

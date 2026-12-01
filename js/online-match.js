@@ -8,6 +8,7 @@
      h      … 「この時刻までの操作は全部送った」という知らせ（0.5秒ごと）
      rep    … 結果を報告した合図
      say    … 対戦中のひとこと（寄合の「言」。30文字まで）
+     re/go/out … 決着のあとの再戦（re: 押した / go: 次の試合の id / out: タイトルへ戻った）
      bye    … 退出
    どの送り物にも p（送った側 0=朱 / 1=藍）を付ける。団体戦の観戦者はこれを見て二人の動きを再生する（M.watch）。
    勝ち負けの判定は二人の端末が同じ計算で行い、最後にサーバーで結果を照らし合わせる。
@@ -28,9 +29,9 @@
     M.active = st;
     N.setStatus('playing');
     if (N.onMatchUi) N.onMatchUi('connecting');
-    const row = await N.sb.from('matches').select('id,p0,p1,seed,status').eq('id', matchId).maybeSingle();
+    const row = await N.sb.from('matches').select('*').eq('id', matchId).maybeSingle();
     if (row.error || !row.data || row.data.status !== 'playing') return fail('対戦の部屋が見つかりませんでした');
-    st.seed = row.data.seed;
+    st.seed = row.data.seed; st.row = row.data;
     st.oppId = me === 0 ? row.data.p1 : row.data.p0;
     const kat = (function(){ try { return JSON.parse(localStorage.getItem('issen-armory-v1')).equip[0] || 'mumei'; } catch (e) { return 'mumei'; } })();
     const myName = N.profile ? N.profile.name : 'あなた';
@@ -77,6 +78,9 @@
       case 'rep': if (st.report) report(st); break;
       case 'say': if (window.IssenChat && IssenChat.matchSay) IssenChat.matchSay(String(m.t || '').slice(0, 30)); break;
       case 'bye': if (!st.ended) end(st, '相手が退出しました。この試合は記録しません'); break;
+      case 're': st.reOpp = true; reDraw(st); if (st.reMe) reAsk(st); break;
+      case 'go': if (st.reMe && m.id) reGo(st, String(m.id)); break;
+      case 'out': st.reOut = true; reDraw(st); break;
     }
   }
 
@@ -130,9 +134,58 @@
     const { data, error } = await N.sb.rpc('report_result', { p_id: st.id, p_report: st.report });
     if (!st.reported) { st.reported = true; send(st, { k: 'rep' }); }
     if (error) return toast('結果を記録できませんでした');
-    if (data === 'done') { toast('この試合を記録しました'); if (!st.opts.team) showRating(st); }
+    if (data === 'done') { toast(st.row && st.row.kind === 'casual' ? 'カジュアルマッチ（戦闘力は動きません）' : 'この試合を記録しました'); if (!st.opts.team) showRating(st); }
     else if (data === 'void') toast('二人の結果が食い違ったため、この試合は無効になりました', 6000);
+    if (data === 'done' || data === 'void') reShow(st);
+    else if (data === 'waiting') {   // 相手の報告が届いたら再戦を出せる
+      for (let k = 0; k < 20 && M.active === st && !st.ended && !st.reBox; k++) {
+        await new Promise(r => setTimeout(r, 1500));
+        const r = await N.sb.from('matches').select('status').eq('id', st.id).maybeSingle();
+        if (r.data && (r.data.status === 'done' || r.data.status === 'void')) { reShow(st); break; }
+      }
+    }
   }
+
+  /* ---------- 再戦: 決着のあと、二人とも「再戦」を押したら同じ相手ともう一戦（ランクは2回まで） ---------- */
+  function reShow(st){
+    if (st.reBox || st.ended || st.opts.team || M.active !== st || I.G.mode !== 'online') return;
+    if (!N.rematchLeft(st.row)) return;
+    const box = document.createElement('div'); box.id = 'o_re';
+    box.innerHTML = '<button type="button" class="obtn pri" id="o_rebtn"></button><div class="ore_s" id="o_res"></div>';
+    document.body.appendChild(box); st.reBox = box;
+    box.querySelector('button').addEventListener('click', () => {
+      if (st.reMe || st.reOut) return;
+      st.reMe = true; send(st, { k: 're' }); reAsk(st); reDraw(st);
+      // 送り物が落ちても決まるよう、しばらくサーバーにも聞き直す
+      let n = 0; const t = setInterval(() => { if (M.active !== st || st.reGone || ++n > 20) { clearInterval(t); if (n > 20 && M.active === st && !st.reGone) { st.reOut = true; reDraw(st, '返事がありませんでした'); } return; } reAsk(st); }, 3000);
+      st.timers.push(t);
+    });
+    reDraw(st);
+  }
+  function reDraw(st, msg){
+    const box = st.reBox; if (!box) return;
+    const left = N.rematchLeft(st.row), b = box.querySelector('button');
+    b.textContent = st.reMe ? '再戦を申し込み中' : '再戦' + (left === Infinity ? '' : '（あと' + left + '回）');
+    b.disabled = st.reMe || st.reOut;
+    box.querySelector('.ore_s').textContent = msg || (st.reOut ? '相手はタイトルへ戻りました' : st.reMe && st.reOpp ? '始めています…' : st.reMe ? '相手の返事を待っています' : st.reOpp ? N.nameOf(st.oppId) + 'さんが再戦を望んでいます' : (st.row && st.row.kind === 'casual' ? 'カジュアルマッチ' : 'ランクマッチ'));
+  }
+  async function reAsk(st){
+    if (st.reBusy || st.reGone) return; st.reBusy = true;
+    try { const nid = await N.rematch(st.id); if (nid) reGo(st, nid); }
+    catch (e) { st.reOut = true; reDraw(st, e.message); }
+    st.reBusy = false;
+  }
+  function reGo(st, nid){
+    if (st.reGone || M.active !== st) return; st.reGone = true;
+    send(st, { k: 'go', id: nid });
+    const me = st.me;
+    setTimeout(() => {   // 「go」を送りきってから部屋を移る
+      reHide(st);
+      if (I.G.mode === 'online') I.goTitle(); else cleanup(st);
+      M.start(nid, me, {});
+    }, 200);
+  }
+  function reHide(st){ if (st.reBox) { st.reBox.remove(); st.reBox = null; } }
 
   // この試合で戦闘力がどう動いたかを、結果の画面に出す（ranking.sql が未実行なら何もしない）
   async function showRating(st){
@@ -146,9 +199,11 @@
   }
 
   function leave(st, phase){
+    reHide(st);
     if (st.ended) { cleanup(st); return; }
     st.ended = true;
     if (phase !== 'match') { send(st, { k: 'bye' }); N.sb.rpc('leave_match', { p_id: st.id }); }
+    else if (!st.reGone) send(st, { k: 'out' });
     cleanup(st);
   }
   function end(st, msg){
@@ -164,6 +219,7 @@
     toast(msg, 4000); cleanup(st);
   }
   function cleanup(st){
+    reHide(st);
     st.timers.forEach(t => { clearInterval(t); clearTimeout(t); });
     if (st.ch) { N.sb.removeChannel(st.ch); st.ch = null; }
     if (M.active === st) M.active = null;

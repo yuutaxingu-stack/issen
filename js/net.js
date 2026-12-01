@@ -257,7 +257,7 @@
     if (!inv || !inv.id) return;
     if (inv.status === 'pending') {
       if (!N.friends.some(f => f.id === inv.from_id)) refreshFriends();
-      N.invite = { id: inv.id, from_id: inv.from_id, until: untilOf(inv), game: inv.game || 'issen' };
+      N.invite = { id: inv.id, from_id: inv.from_id, until: untilOf(inv), game: inv.game || 'issen', kind: inv.kind || 'rank' };
     } else if (N.invite && N.invite.id === inv.id) N.invite = null;
     emit();
   }
@@ -272,17 +272,21 @@
       if (N.toast) N.toast(N.nameOf(inv.to_id) + 'さんへの招待は' + why);
     }
   }
-  /* game: 'issen'（今までの一閃）/ 'action'（新・一閃。action-online.sql が要る） */
-  N.sendInvite = async function(to, game){
-    const act = game === 'action';
-    const { data, error } = await N.sb.rpc('send_invite', act ? { p_to: to, p_game: 'action' } : { p_to: to });
+  /* game: 'issen'（今までの一閃）/ 'action'（新・一閃。action-online.sql が要る）
+     kind: 'rank'（戦闘力が動く）/ 'casual'（動かない。match-kind.sql が要る） */
+  N.matchKind = (function(){ try { return localStorage.getItem('issen-match-kind') === 'casual' ? 'casual' : 'rank'; } catch (e) { return 'rank'; } })();
+  N.setMatchKind = function(k){ N.matchKind = k === 'casual' ? 'casual' : 'rank'; try { localStorage.setItem('issen-match-kind', N.matchKind); } catch (e) {} emit(); };
+  N.sendInvite = async function(to, game, kind){
+    const act = game === 'action', cas = (kind || N.matchKind) === 'casual';
+    const args = { p_to: to }; if (act || cas) args.p_game = act ? 'action' : 'issen'; if (cas) args.p_kind = 'casual';
+    const { data, error } = await N.sb.rpc('send_invite', args);
     if (error) {
-      if (act && /function|p_game|schema cache/i.test(String(error.message || ''))) throw new Error('新・一閃のオンライン対戦は、サーバーの準備がまだです');
+      if (/function|p_game|p_kind|schema cache/i.test(String(error.message || ''))) throw new Error((cas ? 'カジュアルマッチ' : '新・一閃のオンライン対戦') + 'は、サーバーの準備がまだです');
       throw new Error(jp(error));
     }
     N.waitingGame = act ? 'action' : 'issen';
     const r = await N.sb.from('invites').select('*').eq('id', data).maybeSingle();
-    N.waiting = { id: data, to_id: to, game: N.waitingGame, until: r.data ? untilOf(r.data) : performance.now() + 60000 };
+    N.waiting = { id: data, to_id: to, game: N.waitingGame, kind: cas ? 'casual' : 'rank', until: r.data ? untilOf(r.data) : performance.now() + 60000 };
     emit();
   };
   N.cancelInvite = async function(){
@@ -296,6 +300,14 @@
     if (error) throw new Error(jp(error));
     if (ok && data && N.onMatch) N.onMatch(data, 1, inv.game || 'issen');
   };
+  /* 再戦（match-kind.sql）。二人とも押したら次の試合の id が返る。片方だけなら null */
+  N.rematch = async function(id){
+    const { data, error } = await N.sb.rpc('rematch', { p_id: id });
+    if (error) throw new Error(/function|schema cache/i.test(String(error.message || '')) ? '再戦は、サーバーの準備がまだです' : jp(error));
+    return data || null;
+  };
+  // 再戦できる残りの回数（ランクは2回まで。カジュアルは何度でも = Infinity）
+  N.rematchLeft = m => !m || !('chain' in m) ? 0 : (m.kind === 'casual' ? Infinity : Math.max(0, 2 - (m.chain | 0)));
   // 期限切れを画面から消す
   setInterval(() => {
     const t = performance.now(); let ch = false;

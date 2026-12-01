@@ -80,6 +80,15 @@
     } catch (err) { N.toast(err.message); b.disabled = false; }
   });
 
+  /* ---------- ランク／カジュアル（招待のときに選ぶ） ---------- */
+  $('o_kind').addEventListener('click', e => { const b = e.target.closest('button[data-kind]'); if (b) N.setMatchKind(b.dataset.kind); });
+  function renderKind(){
+    const k = N.matchKind;
+    $('o_kind').querySelectorAll('button[data-kind]').forEach(b => b.classList.toggle('on', b.dataset.kind === k));
+    $('o_kindnote').textContent = k === 'casual' ? '戦闘力は動かない・再戦は何度でも' : '戦闘力が動く・再戦は2回まで';
+  }
+  const kindTag = k => '<span class="okindtag">' + (k === 'casual' ? 'カジュアル' : 'ランク') + '</span>';
+
   /* ---------- ログインしないと遊べない（招待された人だけ） ---------- */
   // タイトルのボタンは「オンライン」以外、ログインするまで押しても登録画面が開くだけ
   const locked = () => N.configured() && !(N.ready && N.user);
@@ -189,6 +198,7 @@
         '<button type="button" class="obtn" data-act="undo" data-id="' + f.id + '">取り消す</button></li>').join('');
       $('o_outh').hidden = !N.outgoing.length;
     }
+    renderKind();
     renderInvites();
     renderInvite();
     autoGate();
@@ -199,9 +209,9 @@
     const box = $('o_inv'), w = $('o_waitinv'), inOnline = I.G.mode === 'online';
     const inv = N.invite;
     box.hidden = !inv || inOnline;
-    if (inv) { $('o_invname').textContent = N.nameOf(inv.from_id); $('o_invgame').textContent = inv.game === 'action' ? '新・一閃で' : ''; }
+    if (inv) { $('o_invname').textContent = N.nameOf(inv.from_id); $('o_invgame').innerHTML = (inv.game === 'action' ? '新・一閃で' : '') + kindTag(inv.kind); }
     w.hidden = !N.waiting;
-    if (N.waiting) { $('o_waitname').textContent = N.nameOf(N.waiting.to_id); $('o_waitgame').textContent = N.waiting.game === 'action' ? '（新・一閃）' : ''; }
+    if (N.waiting) { $('o_waitname').textContent = N.nameOf(N.waiting.to_id); $('o_waitgame').innerHTML = (N.waiting.game === 'action' ? '（新・一閃）' : '') + kindTag(N.waiting.kind); }
     countdown();
   }
   function countdown(){

@@ -347,7 +347,6 @@ for (const [kit, mv] of [['ouka', 'hana'], ['common', 'shot']]) { const run1 = g
   }
   ok(adv[0] > adv[1] && adv[1] > 0, `羽跳のガード: 近いほど守った側が有利（至近 +${adv[0]}F、遠く +${adv[1]}F）`);
 }
-console.log(fail ? fail + ' 件失敗' : 'すべて成功'); process.exit(fail ? 1 : 0);
 
 // 2026-11-28 居合がなくなった後の決着名: 一閃・紙一重・流転・疾風
 { const fin = (o) => { const s = new A.Sim({ toWin: 2 }); s.p[0].x = 600 * A.FP; s.p[1].x = 700 * A.FP; if (o.last) s.wins = [1, 1];
@@ -374,3 +373,4 @@ console.log(fail ? fail + ' 件失敗' : 'すべて成功'); process.exit(fail ?
       for (const e of s.ev) { if (e.t === 'counter') c++; if (e.t === 'hit' && e.mv === 'ctrHit') h++; } s.ev = []; }
     r.push(c && h ? 'o' : 'x'); }
   ok(r.every(v => v === 'o'), '羽跳がカウンターに当たると手前で止まり、反撃が当たる ' + r.join(' ')); }
+console.log(fail ? fail + ' 件失敗' : 'すべて成功'); process.exit(fail ? 1 : 0);

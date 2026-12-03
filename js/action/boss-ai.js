@@ -19,6 +19,7 @@
    ⑨ 相手の羽跳は通常の斬りで潰さない。ガードして反撃するか、食らう
    ⑩ 飛び道具（飛ぶ斬撃・八咫烏）は7〜8割よける。近いほどよけにくい。飛ぶ斬撃はガードでよける（八咫烏はガードできないので回避）。
       飛び道具を何度も撃たれたら、前へ転がってくぐり、攻めに転じる
+   ⑪ 台（足場）の上にはなるべくいない: 乗ったらすぐ下へ抜けて降りる。空中で台に降りそうなら台の外へ流れる
    計算（sim.js）には触れず、毎コマの入力だけを作る。
    ===================================================================== */
 (function(root){
@@ -292,6 +293,12 @@ ZetsuAI.prototype.think = function(s){
     if (dist < far) { this.cool = T.preCool; this.hold = T.preGuard; this.armed = T.preGuard + 40; this.reads++; return I({ G: 1 }); }
   }
 
+  /* ---------- ⑪ 台の上にいたら下へ抜ける ---------- */
+  if (p.ground && p.plat >= 0 && free) {
+    if (['idle', 'walk', 'crouch'].includes(p.st)) { this.platDrops = (this.platDrops || 0) + 1; return I({ D: 1, J: 1 }); }
+    return I(); // ダッシュやガードを解いて、立ってから抜ける
+  }
+
   if (oHane(o)) return I(); // ⑨ 相手の羽跳を通常の斬りで潰しにいかない（ガードが間に合わなければ食らう）
 
   if (this.charging || this.backoff) { const o8 = this.notIdle(s, p, o, dist, toward); if (o8) return o8; } // ⑧ 溜めの途中（技を出している間も押し続ける）・溜める前に下がる途中
@@ -320,7 +327,7 @@ ZetsuAI.prototype.think = function(s){
     if (p.ground && k > 6) this.escape = 0;
     return I(o2);
   }
-  if (!p.ground) return I(dirOf(sgn(CENTER - p.x))); // 空中は中央寄りへ流れる
+  if (!p.ground) return I(dirOf(this.airDrift(p))); // 空中は中央寄りへ流れる。台に降りそうなら台の外へ（⑪）
   if (!free) return I();
   if (myWall < T.edge && dist < 260) { this.escape = 40; return I({ J: 1 }); } // 背中が端: 跳び越えて入れ替わる
   /* ---------- ⑧ 棒立ちしない ---------- */
@@ -332,6 +339,19 @@ ZetsuAI.prototype.think = function(s){
   if (dist > want + T.keepBand) return dash(toward);                 // 詰める（相手は下がるしかない）
   if (dist < want - T.keepBand && myWall > T.edge + 160) return dash(-toward); // 近すぎ: 下がる（ダッシュは滑るので、端の手前で早めにやめる）
   return I();
+};
+/* ⑪ 空中で流れる向き: ふだんは中央へ。落ちる先に台があれば、近い方の台の端の外へ */
+ZetsuAI.prototype.airDrift = function(p){
+  for (const pl of A.PLATS) {
+    if (p.y <= pl.y) continue; // 台より下にいる（下から抜けて上がる途中は流れを変えない）
+    const m = 40 * FP;
+    if (p.x >= pl.x0 - m && p.x <= pl.x1 + m) {
+      const toL = p.x - (pl.x0 - m), toR = (pl.x1 + m) - p.x;
+      const outL = pl.x0 - m > A.WALL_L + 30 * FP, outR = pl.x1 + m < A.WALL_R - 30 * FP; // 壁と台の間に降りられる側だけ
+      return (toL <= toR && outL) || !outR ? -1 : 1;
+    }
+  }
+  return sgn(CENTER - p.x);
 };
 /* ⑨ 相手が羽跳で跳んでいる（ガードされて止まった後は除く） */
 function oHane(o){ return o.st === 'atk' && MV[o.mv] && MV[o.mv].hane && !o.haneBlk && o.mvf < MV[o.mv].s + MV[o.mv].a; }

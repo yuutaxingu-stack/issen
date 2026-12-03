@@ -294,7 +294,7 @@ const BOSS = {
   '上': { name: '烏天狗', cos: 'k_tengu', lv: 0.45, hp: 1.15, kat: null },
   '極': { name: '黒羽の山伏', cos: 'yamabushi', lv: 0.7, hp: 1.3, kat: null },
   '幻': { name: '夜烏', cos: 'yogarasu', lv: 0.9, hp: 1.5, kat: null },
-  '絶': { name: '八咫', cos: 'yata_kan', lv: 1.0, hp: 1.5, kat: 'yata', kit: 'yata' }
+  '絶': { name: '八咫', cos: 'yata_kan', lv: 1.0, hp: 1.0, kat: 'yata', kit: 'yata' }
 };
 const bossTier = () => { const t = decodeURIComponent((location.search.match(/[?&]t=([^&]+)/) || [])[1] || ''); return BOSS[t] ? t : '並'; };
 const bossKat = t => BOSS[t].kat || (() => { const ids = Object.keys(window.IssenKatLook || {}).filter(id => (IssenKatLook[id].t || '並') === t); return ids[0] || 'mumei'; })();

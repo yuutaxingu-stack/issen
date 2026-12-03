@@ -367,3 +367,10 @@ console.log(fail ? fail + ' 件失敗' : 'すべて成功'); process.exit(fail ?
     const hp = b.hp, bx = b.x; let swapped = false; s.step([I({ G: 1 }), I()]); for (let k = 0; k < 30; k++) { s.step([I(), I()]); if (Math.sign(b.x - a.x) !== a.face) swapped = true; }
     r.push((hp - b.hp === 2000 && !swapped && b.st === 'down' && Math.abs(b.x - bx) < 2 * A.FP) ? 'o' : 'x(' + (hp - b.hp) + ',' + swapped + ',' + b.st + ')'); }
   ok(r.every(v => v === 'o'), '居合は中央・遠め・画面端でも当たり、入れ替わらず、相手はその場でダウン ' + r.join(' ')); }
+// 羽跳がカウンターに当たったら、跳んだ側は抜けずに手前で止まり、カウンターの反撃が当たる
+{ const r = [];
+  for (const D of [250, 330]) { const s = new A.Sim({ toWin: 9, kits: ['common', 'yata'] }); s.p[0].x = 600 * A.FP; s.p[1].x = (600 + D) * A.FP; s.p[0].face = 1; s.p[1].face = -1; let c = 0, h = 0;
+    for (let k = 0; k < 80; k++) { s.step([k === 6 ? I({ K: 'd' }) : I(), k === 0 ? I({ K: 'u', L: 1 }) : k < 9 ? I({ L: 1 }) : I()]);
+      for (const e of s.ev) { if (e.t === 'counter') c++; if (e.t === 'hit' && e.mv === 'ctrHit') h++; } s.ev = []; }
+    r.push(c && h ? 'o' : 'x'); }
+  ok(r.every(v => v === 'o'), '羽跳がカウンターに当たると手前で止まり、反撃が当たる ' + r.join(' ')); }

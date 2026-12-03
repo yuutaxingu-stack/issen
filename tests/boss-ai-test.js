@@ -137,7 +137,7 @@ B.T.poke = true;
   f(1, 'atk', 'hane', 3); f(2, 'hit', null, 0); const r1 = ai.haneRate;
   f(10, 'atk', 'hane', 20, { haneBlk: true }); f(20, 'land', null, 0); f(30, 'hit', null, 0); const r2 = ai.haneRate;
   f(200, 'idle', null, 0); f(201, 'hit', null, 0);
-  ok(r1 === 0.5 && r2 === 0.25 && ai.haneRate === 0.25, `⑥ 潰された→${r1}、ガード後に反撃された→${r2}、関係ない被弾→${ai.haneRate}`);
+  ok(r1 === 0.5 && r2 === 0.5 * B.T.blkCut * B.T.haneCut && ai.haneRate === r2, `⑥ 潰された→${r1}、ガードされて反撃された→${r2}、関係ない被弾→${ai.haneRate}`);
 }
 // ⑦ 弱斬りをガードされたら二段目で止める。三段目で削り切れるときだけ三段目
 B.T.hane = false;
@@ -150,4 +150,28 @@ for (const gd0 of [10000, 1600]) {
   else ok(st.brk >= 5 && st.bad === 0, `⑦ 三段目で削り切れるなら撃つ: ガードを割った ${st.brk}回`);
 }
 B.T.hane = true;
+// ⑧ 立ち回りの攻撃（ダッシュ斬り・弱斬り・羽跳・空中斬）は同じくらいの回数。ガード・反撃されやすい技は減らす
+function mixGame(guardMv, games){
+  const used = { dash: 0, jab: 0, hane: 0, nair: 0 };
+  for (let g = 0; g < games; g++) {
+    const s = new A.Sim({ toWin: 99, kits: ['common', 'yata'], hp: [9, 9] });
+    s.p[0].x = 600 * A.FP; s.p[1].x = 1000 * A.FP; s.p[0].face = 1; s.p[1].face = -1;
+    const ai = new B.ZetsuAI(1, rnd); let gh = 0, mv = 0, cd = 0;
+    for (let k = 0; k < 2400; k++) {
+      const o = s.p[0], p = s.p[1], d = Math.abs(p.x - o.x) / A.FP, tw = p.x > o.x ? 1 : -1; let i0 = {};
+      if (gh > 0) { gh--; i0 = { G: 1 }; }
+      else if (p.st === 'atk' && d < 300 && rnd() < (guardMv.includes(p.mv) ? 0.5 : 0.02)) { gh = 25; i0 = { G: 1 }; } // この技だけよく守る
+      else if (cd > 0) cd--;
+      else if (p.st !== 'idle' && p.st !== 'dash' && d < 130 && o.st === 'idle' && rnd() < 0.3) { i0 = { C: tw > 0 ? 'r' : 'l' }; cd = 40; } // 隙に斬る（反撃）
+      else { if (k % 90 === 0) mv = Math.floor(rnd() * 3) - 1; i0 = mv ? (mv > 0 ? { R: 1 } : { L: 1 }) : {}; }
+      s.step([I(i0), ai.input(s)]); s.ev = []; if (s.over) break;
+    }
+    for (const k in used) used[k] += ai.used[k];
+  }
+  return used;
+}
+{ const u = mixGame([], 3), v = Object.values(u), lo = Math.min(...v), hi = Math.max(...v);
+  ok(lo >= 10 && hi <= lo * 1.5, `⑧ 守られないとき、立ち回りの攻撃の回数: ダッシュ斬り${u.dash}・弱斬り${u.jab}・羽跳${u.hane}・空中斬${u.nair}`); }
+{ const u = mixGame(['dashatk', 'nair'], 3);
+  ok(u.dash + u.nair < (u.jab + u.hane) * 0.8, `⑧ ダッシュ斬り・空中斬ばかり守られて反撃されると減らす: ダッシュ斬り${u.dash}・弱斬り${u.jab}・羽跳${u.hane}・空中斬${u.nair}`); }
 process.exit(fail ? 1 : 0);

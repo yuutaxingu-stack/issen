@@ -15,6 +15,9 @@
       ガードされて反撃された・出だしを潰されたら、撃つ回数を減らす（haneRate）
    ⑦ 自分の弱斬りをガードされたら二段目で止め、確定反撃を受けない。
       ただし三段目で相手のガード耐久を削り切れるなら三段目まで撃つ
+   ⑧ 立ち回りで自分から攻める技は、ダッシュ斬り・弱斬り・羽跳・空中斬（空中N）の4つを同じくらいの回数ずつ。
+      次に撃つ技を先に決め（撃った回数 ÷ 選びやすさ が一番小さいもの）、その技が当たる間合いへ寄せてから撃つ。
+      ガードされた技・ガードの後に反撃された技・出だしを潰された技は選びやすさ（rate）を下げ、あまり選ばない。当たれば少し戻す
    計算（sim.js）には触れず、毎コマの入力だけを作る。
    ===================================================================== */
 (function(root){
@@ -37,7 +40,7 @@ const T = {
   preGuard: 20,     //    読んだ場面に入ったら、先にこのコマ数ガードして待つ
   preCool: 50,      //    先にガードしたあと、次に先ガードするまでのコマ
   bucket: 40,       //    場面の距離の区切り（px）
-  poke: true,       // ④ 当たる距離なら攻撃する（試しで切れるように）
+  poke: true,       // ④⑧ 当たる距離なら攻撃する（試しで切れるように）
   pokeEvery: 4,     // ④ 攻撃が当たる距離か、何コマごとに確かめるか（重さ対策）
   pokeMs: 5,
   comboMs: 4,       // ⑤ 連撃の筋を探すのに一コマで使う時間（ミリ秒）
@@ -52,23 +55,31 @@ const T = {
   planEvery: 3,     // ③ 反撃が見つからないとき、何コマごとに探し直すか（重さ対策）
   planMs: 8,        // ③ 1回の探しに使う時間の上限（ミリ秒）。近い筋から順に試す
   hane: true,       // ⑥ 立ち回りで羽跳を使う（試しで切れるように）
-  haneEvery: 2,     // ⑥ 羽跳が先端で当たるか、何コマごとに確かめるか
   haneMs: 4,
   haneDist: [160, 460], // ⑥ この距離（px）のときだけ確かめる
   tipK: 7,          // ⑥ 一度目の跳び（0〜8コマ目）のこのコマ以降で当たれば「先端」（ガードされても守った側の有利が+6F以下）
   haneLoose: 0.12,  // ⑥ 先端でなくても撃つ割合（必ずではない）
-  haneCool: [70, 130], // ⑥ 撃ったあと次に撃つまでのコマ（haneRate が下がるほど長く）
-  haneCut: 0.5,     // ⑥ ガードされて反撃された・出だしを潰されたら haneRate をこの倍に
-  haneMin: 0.15,
-  haneUp: 0.05,     // ⑥ 羽跳が当たったら haneRate を少し戻す
+  kinds: ['dash', 'jab', 'hane', 'nair'], // ⑧ 立ち回りで自分から攻める技（ダッシュ斬り・弱斬り・羽跳・空中斬）
+  keepFor: { dash: [170, 240], jab: [70, 115], hane: [280, 420], nair: [120, 220] }, // ⑧ 次に撃つ技ごとの間合い（px）
+  mixWait: 40,      // ⑧ 決めた技が撃てないまま、このコマ数たったら、ほかの技でも撃つ
+  mixJit: 0.3,      // ⑧ 選ぶときの揺らぎ（同じ並びにならないように）
+  mixMs: 6,         // ⑧ 一回の確かめに使う時間の上限（ミリ秒）
+  blkCut: 0.75,     // ⑧ ガードされたら、その技の rate をこの倍に
+  haneCut: 0.5,     // ⑥⑧ ガードされて反撃された・出だしを潰されたら rate をこの倍に（名前は羽跳のときのまま）
+  haneMin: 0.15,    //    rate の下限
+  haneUp: 0.05,     // ⑥⑧ 当たったら rate を少し戻す
+  nairF: [3, 6, 9, 12, 15, 18, 21, 24], // ⑧ 小さく跳んでから空中斬を押すまでのコマの候補
+  nairDist: 280,    // ⑧ この距離（px）より近いときだけ空中斬を確かめる
   crowDodgeF: 8     // ② 八咫烏が体に触れるまであと何コマで、烏に向かって前へ転がるか（前方回避の無敵 4〜15コマで烏をくぐる）
 };
 
 function ZetsuAI(b, rnd){
   this.b = b; this.rnd = rnd || Math.random;
   this.memo = new Map();   // ④ 場面ごとに相手が打った技の回数（ラウンドをまたいで覚える）
-  this.haneRate = 1;       // ⑥ 立ち回りの羽跳を撃つ割合（ラウンドをまたいで覚える）
-  this.haneLog = { stuffed: 0, punished: 0, tip: 0, mid: 0 };
+  this.rate = { dash: 1, jab: 1, hane: 1, nair: 1 }; // ⑥⑧ 技ごとの選びやすさ（ラウンドをまたいで覚える。haneRate = rate.hane）
+  this.used = { dash: 0, jab: 0, hane: 0, nair: 0 }; // ⑧ 立ち回りで撃った回数
+  this.haneLog = { stuffed: 0, punished: 0, blocked: 0, tip: 0, mid: 0 };
+  this.mixLog = {}; for (const k in this.rate) this.mixLog[k] = { blocked: 0, punished: 0, stuffed: 0, hit: 0 };
   this.reset();
 }
 ZetsuAI.prototype.reset = function(){
@@ -91,7 +102,8 @@ ZetsuAI.prototype.reset = function(){
   this.cool = 0;           // ④ 先ガードの休み
   this.pokeAt = 0;
   this.reads = 0;          // ④ 読んでガードした回数（試し用）
-  this.haneAt = 0; this.haneBlkAt = -999; this.prevSt = null; this.prevHaneEarly = false; this.haneHitSeen = null;
+  this.blkAt = -999; this.blkKind = null; this.hitAt = -999; this.hitKind = null; this.prevSt = null; this.prevOSt = null; this.prevEarly = null;
+  this.want = null; this.wantSince = 0; // ⑧ 次に撃つと決めた技
   this.jabStop = null;     // ⑦ ガードされて止めた弱斬り
 };
 /* ④ 場面: 距離の区切り・相手が地上か空中か・相手が何をしていたか */
@@ -112,18 +124,28 @@ ZetsuAI.prototype.input = function(s){
   return this.jabGuard(s, this.think(s));
 };
 const HURT = ['hit', 'tumble', 'stun'];
-/* ⑥ 羽跳の結果を見る: ガードされた後に斬られた（反撃）・構えの間に斬られた（潰された）なら撃つ回数を減らす */
+Object.defineProperty(ZetsuAI.prototype, 'haneRate', { get(){ return this.rate.hane; }, set(v){ this.rate.hane = v; } });
+/* ⑧ 自分から攻める技の種類 */
+const KIND = { dashatk: 'dash', jab1: 'jab', jab2: 'jab', jab3: 'jab', hane: 'hane', haneX: 'hane', nair: 'nair' };
+/* ⑥⑧ 技の結果を見る: ガードされた・ガードの後に斬られた（反撃）・構えの間に斬られた（潰された）なら、その技の rate を下げる。当たれば少し戻す */
 ZetsuAI.prototype.watchHane = function(s){
-  const p = s.p[this.b], o = s.p[1 - this.b];
-  if (p.st === 'atk' && p.mv === 'hane' && p.haneBlk) this.haneBlkAt = s.frame;
+  const p = s.p[this.b], o = s.p[1 - this.b], c = p.st === 'atk' ? KIND[p.mv] : null, L = this.mixLog;
+  const cut = (k, f) => { this.rate[k] = Math.max(T.haneMin, this.rate[k] * f); };
+  if (c) {
+    const blocked = (o.st === 'bstun' && this.prevOSt !== 'bstun') || (p.mv === 'hane' && p.haneBlk);
+    if (blocked) { // 一つの技（弱斬りの段・羽跳の跳び）で何度も下げない
+      if (!(this.blkKind === c && s.frame - this.blkAt <= 30)) { cut(c, T.blkCut); L[c].blocked++; if (c === 'hane') this.haneLog.blocked++; }
+      this.blkAt = s.frame; this.blkKind = c;
+    }
+    const landed = (HURT.includes(o.st) && !HURT.includes(this.prevOSt)) || (p.mv === 'hane' && p.hitDone && !p.haneBlk && o.hold > 0);
+    if (landed && !blocked && !(this.hitKind === c && s.frame - this.hitAt <= 30)) { this.rate[c] = Math.min(1, this.rate[c] + T.haneUp); L[c].hit++; this.hitAt = s.frame; this.hitKind = c; }
+  }
   const hurtNow = HURT.includes(p.st), hurtPrev = HURT.includes(this.prevSt);
   if (hurtNow && !hurtPrev) {
-    if (this.prevHaneEarly) { this.haneLog.stuffed++; this.haneRate = Math.max(T.haneMin, this.haneRate * T.haneCut); }
-    else if (s.frame - this.haneBlkAt <= 45) { this.haneLog.punished++; this.haneRate = Math.max(T.haneMin, this.haneRate * T.haneCut); this.haneBlkAt = -999; }
+    if (this.prevEarly) { const k = this.prevEarly; cut(k, T.haneCut); L[k].stuffed++; if (k === 'hane') this.haneLog.stuffed++; }
+    else if (this.blkKind && s.frame - this.blkAt <= 45) { const k = this.blkKind; cut(k, T.haneCut); L[k].punished++; if (k === 'hane') this.haneLog.punished++; this.blkAt = -999; this.blkKind = null; }
   }
-  if (p.st === 'atk' && p.mv === 'hane' && p.hitDone && !p.haneBlk && o.hold > 0) { const id = s.frame - p.mvf;
-    if (this.haneHitSeen !== id) { this.haneHitSeen = id; this.haneRate = Math.min(1, this.haneRate + T.haneUp); } }
-  this.prevSt = p.st; this.prevHaneEarly = p.st === 'atk' && p.mv === 'hane' && p.mvf < MV.hane.s;
+  this.prevSt = p.st; this.prevOSt = o.st; this.prevEarly = c && MV[p.mv] && p.mvf < MV[p.mv].s ? c : null;
 };
 /* ⑦ 弱斬りをガードされたら: 一段目なら二段目まで。二段目なら、三段目で削り切れるときだけ三段目、ほかは止める */
 const JABS = { jab1: 'jab2', jab2: 'jab3' };
@@ -261,20 +283,16 @@ ZetsuAI.prototype.think = function(s){
     if (dist < far) { this.cool = T.preCool; this.hold = T.preGuard; this.armed = T.preGuard + 40; this.reads++; return I({ G: 1 }); }
   }
 
-  /* ---------- ⑥ 羽跳が先端で当たる距離なら跳ぶ ---------- */
-  if (T.hane && p.kit === 'yata' && p.ground && free && p.st !== 'guard' && o.st !== 'atk' && dist >= T.haneDist[0] && dist <= T.haneDist[1] && s.frame >= this.haneAt && s.frame % T.haneEvery === 0) {
-    const best = this.haneTip(s);
-    if (best) {
-      this.haneAt = s.frame + Math.round(rint(r, T.haneCool[0], T.haneCool[1]) / this.haneRate);
-      if (r() < this.haneRate) { this.lastHane = best; if (best.tip) this.haneLog.tip++; else this.haneLog.mid++; this.route = { seq: best.seq, k: 1, name: best.name }; return I(best.seq[0]); }
-    }
-  }
-
-  /* ---------- ④ 攻撃が当たる距離なら、一番ダメージの大きい技を当てる ---------- */
-  if (T.poke && p.ground && free && p.st !== 'guard' && dist < 320 && s.frame >= this.pokeAt) {
+  /* ---------- ⑧ 立ち回りの攻撃: 決めた技（ダッシュ斬り・弱斬り・羽跳・空中斬）が当たるなら撃つ ---------- */
+  if (T.poke && p.ground && free && p.st !== 'guard' && dist < 470 && s.frame >= this.pokeAt) {
     this.pokeAt = s.frame + T.pokeEvery;
-    const best = this.poke(s);
-    if (best) { this.lastPoke = best; this.route = { seq: best.seq, k: 1, name: best.name }; return I(best.seq[0]); }
+    const best = this.mixPick(s);
+    if (best) {
+      this.used[best.kind]++; this.want = null;
+      if (best.kind === 'hane') { this.lastHane = best; if (best.tip) this.haneLog.tip++; else this.haneLog.mid++; }
+      else this.lastPoke = best;
+      this.route = { seq: best.seq, k: 1, name: best.name }; return I(best.seq[0]);
+    }
   }
 
   /* ---------- ① 立ち回り: 端に行かず、相手を端へ ---------- */
@@ -288,7 +306,8 @@ ZetsuAI.prototype.think = function(s){
   if (!p.ground) return I(dirOf(sgn(CENTER - p.x))); // 空中は中央寄りへ流れる
   if (!free) return I();
   if (myWall < T.edge && dist < 260) { this.escape = 40; return I({ J: 1 }); } // 背中が端: 跳び越えて入れ替わる
-  if (this.keepNow == null || s.frame >= this.keepUntil) { this.keepNow = rint(r, T.keep[0], T.keep[1]); this.keepUntil = s.frame + rint(r, T.keepF[0], T.keepF[1]); } // ④ 間合いをときどき変える
+  const wk = T.poke && this.pickWant(s), kr = wk && T.keepFor[wk] ? T.keepFor[wk] : T.keep; // ⑧ 次に撃つ技の間合いへ寄せる
+  if (this.keepNow == null || s.frame >= this.keepUntil || this.keepNow < kr[0] || this.keepNow > kr[1]) { this.keepNow = rint(r, kr[0], kr[1]); this.keepUntil = s.frame + rint(r, T.keepF[0], T.keepF[1]); } // ④ 間合いをときどき変える
   const want = this.keepNow;
   const dash = d => p.st === 'dash' && p.face === d ? I(dirOf(d)) : I(Object.assign({ F: 1 }, dirOf(d))); // ④ 移動は常にダッシュ
   if (dist > want + T.keepBand) return dash(toward);                 // 詰める（相手は下がるしかない）
@@ -351,21 +370,67 @@ ZetsuAI.prototype.plan = function(s){
   }
   return best;
 };
-/* ④ 今この場で出して当たる技（相手は何もしない見込み）のうち、合計ダメージが一番大きいもの */
-ZetsuAI.prototype.poke = function(s){
-  const b = this.b, p = s.p[b], o = s.p[1 - b], d = sgn(o.x - p.x) || p.face;
-  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
-  let best = null;
-  for (const st of STARTERS.concat(p.st === 'dash' ? DASHSTART : [])) {
-    if (now() - t0 > T.pokeMs) break;
-    if (st.n === '上の技' && p.kit === 'yata') continue; // ⑥ 立ち回りの羽跳は先端で当てる（haneTip）
-    const seq = st.f(d).map((x, i) => i === 0 && p.st === 'dash' && st.dash ? Object.assign({}, dirOf(d), x) : x);
-    const r = tryRoute(s, b, seq, 0, true); // 飛び道具（k:'p'）で当たったものは「当たる距離」の攻撃に数えない
-    if (r && typeof r === 'object' && r.first === 'jab1' && o.ground && p.kit === 'yata') return Object.assign({ name: st.n + '→連撃', seq }, r); // ⑤ 弱斬りが当たるなら、そこから羽跳の連撃（ほかの技より大きい）
-    if (r && typeof r === 'object' && !(MV[r.first] && MV[r.first].k === 'p') && (!best || r.dmg > best.dmg || (r.dmg === best.dmg && r.at < best.at))) best = Object.assign({ name: st.n, seq }, r);
-  }
+/* ⑧ 次に撃つ技を決める: 撃った回数 ÷ rate が一番小さいもの（少し揺らす）。撃つまで変えない */
+ZetsuAI.prototype.kinds = function(s){
+  const p = s.p[this.b];
+  return T.kinds.filter(k => k !== 'hane' || (T.hane && p.kit === 'yata'));
+};
+ZetsuAI.prototype.score = function(k){ return (this.used[k] + 1) / this.rate[k]; };
+ZetsuAI.prototype.pickWant = function(s){
+  const ks = this.kinds(s);
+  if (this.want && ks.includes(this.want)) return this.want;
+  let best = null, bv = Infinity;
+  for (const k of ks) { const v = this.score(k) * (1 + T.mixJit * this.rnd()); if (v < bv) { bv = v; best = k; } }
+  this.want = best; this.wantSince = s.frame;
   return best;
 };
+/* ⑧ 決めた技が今当たるなら、その筋を返す。決めた技が mixWait コマ撃てないままなら、ほかの技も（score の小さい順に）試す */
+ZetsuAI.prototype.mixPick = function(s){
+  const want = this.pickWant(s); if (!want) return null;
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
+  const order = [want];
+  if (s.frame - this.wantSince >= T.mixWait) for (const k of this.kinds(s).sort((a, b) => this.score(a) - this.score(b))) if (k !== want) order.push(k);
+  for (const k of order) {
+    if (now() - t0 > T.mixMs) break;
+    const r = this.tryKind(s, k);
+    if (r) return Object.assign(r, { kind: k });
+  }
+  return null;
+};
+/* ⑧ 技ごとに、今この場で出して当たるか（相手は何もしない見込み）を写しの盤面で確かめる */
+ZetsuAI.prototype.tryKind = function(s, k){
+  const b = this.b, p = s.p[b], o = s.p[1 - b], d = sgn(o.x - p.x) || p.face, dist = Math.abs(o.x - p.x) / FP;
+  if (k === 'jab') {
+    const seq = STARTERS[0].f(d), r = tryRoute(s, b, seq, 0, true);
+    if (!r || typeof r !== 'object' || r.first !== 'jab1') return null;
+    return Object.assign({ name: '弱斬り' + (o.ground && p.kit === 'yata' ? '→連撃' : '三段'), seq }, r); // ⑤ 当たれば羽跳の連撃へ
+  }
+  if (k === 'dash') {
+    const pre = p.st === 'dash' && p.face === d ? [] : [Object.assign({ F: 1 }, dirOf(d)), dirOf(d)]; // 走っていなければ走り出してから
+    const seq = pre.concat([Object.assign({}, dirOf(d), { C: d > 0 ? 'r' : 'l' })]), r = tryRoute(s, b, seq, 0, true);
+    if (!r || typeof r !== 'object' || r.first !== 'dashatk') return null;
+    return Object.assign({ name: 'ダッシュ斬り', seq }, r);
+  }
+  if (k === 'hane') {
+    if (o.st === 'atk' || dist < T.haneDist[0] || dist > T.haneDist[1]) return null;
+    return this.haneTip(s); // ⑥ なるべく先端で当てる
+  }
+  if (k === 'nair') {
+    if (dist > T.nairDist || o.st === 'atk') return null;
+    return nairPlan(s, b, d);
+  }
+  return null;
+};
+/* ⑧ 小さく跳んで相手の方へ流れ、空中斬（向きなしの斬）を押す。押すコマを変えて試し、一番早く当たる筋 */
+function nairPlan(s, b, d){
+  for (const f of T.nairF) {
+    const seq = []; for (let k = 0; k < f; k++) seq.push(Object.assign(k === 0 ? { J: 1 } : {}, dirOf(d)));
+    seq.push({ A: 1 });
+    const r = tryRoute(s, b, seq, 0, true);
+    if (r && typeof r === 'object' && r.first === 'nair') return Object.assign({ name: '空中斬（' + f + 'コマで押す）', seq }, r);
+  }
+  return null;
+}
 /* ⑤ 連撃の筋を一つ写しの盤面で通す。入力を毎コマ記録して返す
    p = { d: 三段目から羽跳までの遅らせ, a: 一度目の向き, back: 追い越したときの戻りの向き（null なら戻らず弱斬りへ）,
          d2, a2, b2: 二回目の羽跳の遅らせ・向き・戻り }  向きは f=相手の方 b=後ろ u=上 d=下 の組み合わせ */

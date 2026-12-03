@@ -5,7 +5,7 @@ let fail = 0; const ok = (c, m) => { console.log(c ? 'ok' : 'NG', m); if (!c) fa
 B.T.poke = false; // ①〜③は攻撃（④）を切って確かめる
 let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 function sim(px, bx, kit0){
-  const s = new A.Sim({ toWin: 9, kits: [kit0 || 'common', 'yata'], hp: [null, 1.8] });
+  const s = new A.Sim({ toWin: 9, kits: [kit0 || 'common', 'yata'], hp: [null, 1.5] });
   s.p[0].x = px * A.FP; s.p[1].x = bx * A.FP; s.p[0].face = Math.sign(bx - px); s.p[1].face = -s.p[0].face;
   return s;
 }
@@ -160,7 +160,7 @@ for (const gd0 of [10000, 1600]) {
   const st = { jab1: 0, jab2: 0, jab3: 0, brk: 0, bad: 0 };
   for (let n = 0; n < 10; n++) { const s = sim(700, 800), ai = new B.ZetsuAI(1, rnd); s.p[0].gd = gd0;
     for (let k = 0; k < 300; k++) { const g = s.p[0].gd, gs = s.p[0].st; s.step([I({ G: 1 }), ai.input(s)]);
-      for (const e of s.ev) { if (e.t === 'start' && e.p === 1 && st[e.mv] !== undefined) { st[e.mv]++; if (e.mv === 'jab3' && gs !== 'stun' && g > A.MV.jab3.gd) st.bad++; } if (e.t === 'break' && e.by === 1) st.brk++; } s.ev = []; } }
+      for (const e of s.ev) { if (e.t === 'start' && e.p === 1 && st[e.mv] !== undefined && !(e.mv === 'jab1' && k > 280)) { st[e.mv]++; /* 終わり際の一段目は二段目が出る前に試しが終わるので数えない */ if (e.mv === 'jab3' && gs !== 'stun' && g > A.MV.jab3.gd) st.bad++; } if (e.t === 'break' && e.by === 1) st.brk++; } s.ev = []; } }
   if (gd0 === 10000) ok(st.jab2 >= 20 && st.jab2 >= st.jab1 * 0.9 && st.bad === 0, `⑦ ガードされた弱斬り: 一段目${st.jab1}・二段目${st.jab2}・削り切れないのに三段目${st.bad}`);
   else ok(st.brk >= 5 && st.bad === 0, `⑦ 三段目で削り切れるなら撃つ: ガードを割った ${st.brk}回`);
 }
@@ -191,7 +191,13 @@ B.T.hane = true;
     for (let k = 0; k < 200; k++) { s.step([I(), ai.input(s)]); for (const e of s.ev) if (e.p === 1 && ['charged', 'sjReady', 'fukuen'].includes(e.t) || (e.t === 'hit' && e.by === 1 && e.mv === 'shoki')) res[ecl].add(e.t); s.ev = []; } }
   B.T.idleMix = T0; B.T.poke = P0; B.T.hane = H0;
   ok(res[0].has('hit') && res[1].has('sjReady') && res[2].has('fukuen'), `⑧ 横＋技の溜め: 初虧→${[...res[0]]}・食甚の溜め→${[...res[1]]}・復円→${[...res[2]]}`); }
-// ⑪ 立ち回りの攻撃（ダッシュ斬り・弱斬り・羽跳・空中斬）は同じくらいの回数。ガード・反撃されやすい技は減らす
+// ⑪ 台の上にはなるべくいない（乗せても、すぐ降りる）
+{ let on = 0, tot = 0, longest = 0;
+  for (let t = 0; t < 6; t++) { const s = sim(300 + t * 150, 480, 'common'); s.p[1].x = 480 * A.FP; s.p[1].y = A.PLATS[0].y; s.p[1].ground = true; s.p[1].plat = 0;
+    const ai = new B.ZetsuAI(1, rnd); let run = 0;
+    for (let k = 0; k < 600; k++) { s.step([I(), ai.input(s)]); s.ev = []; tot++; if (s.p[1].ground && s.p[1].plat >= 0) { on++; run++; longest = Math.max(longest, run); } else run = 0; } }
+  ok(on / tot < 0.05 && longest <= 20, `⑪ 台の上にいた時間 ${(on / tot * 100).toFixed(1)}%（続けて最長 ${longest}コマ）`); }
+// ⑫ 立ち回りの攻撃（ダッシュ斬り・弱斬り・羽跳・空中斬）は同じくらいの回数。ガード・反撃されやすい技は減らす
 function mixGame(guardMv, games){
   const ai = new B.ZetsuAI(1, rnd); // ラウンドをまたいで覚える
   for (let g = 0; g < games; g++) { ai.reset();
@@ -211,7 +217,7 @@ function mixGame(guardMv, games){
   return ai.used;
 }
 { const u = mixGame([], 4), v = Object.values(u), lo = Math.min(...v), hi = Math.max(...v);
-  ok(lo >= 10 && hi <= lo * 1.5, `⑪ 守られないとき、立ち回りの攻撃の回数: ダッシュ斬り${u.dash}・弱斬り${u.jab}・羽跳${u.hane}・空中斬${u.nair}`); }
+  ok(lo >= 10 && hi <= lo * 1.5, `⑫ 守られないとき、立ち回りの攻撃の回数: ダッシュ斬り${u.dash}・弱斬り${u.jab}・羽跳${u.hane}・空中斬${u.nair}`); }
 { const u = mixGame(['dashatk', 'nair'], 4);
-  ok(u.dash + u.nair < (u.jab + u.hane) * 0.7, `⑪ ダッシュ斬り・空中斬ばかり守られて反撃されると減らす: ダッシュ斬り${u.dash}・弱斬り${u.jab}・羽跳${u.hane}・空中斬${u.nair}`); }
+  ok(u.dash + u.nair < (u.jab + u.hane) * 0.7, `⑫ ダッシュ斬り・空中斬ばかり守られて反撃されると減らす: ダッシュ斬り${u.dash}・弱斬り${u.jab}・羽跳${u.hane}・空中斬${u.nair}`); }
 process.exit(fail ? 1 : 0);

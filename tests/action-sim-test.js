@@ -360,7 +360,6 @@ ok(A.GD_MAX === 4000, 'ガードの耐久は前（10000）の40% = ' + A.GD_MAX)
   run(s, 1); ok(s.p[1].gd === A.GD_MAX, '回復が始まって8秒（480F）で満タン ' + s.p[1].gd); }
 { const s = sim(400); run(s, 210, null, () => I({ G: 1 })); const g = s.p[1].gd; run(s, 30); const g2 = s.p[1].gd;
   ok(g <= A.GD_MAX / 2 + 10 && g2 === g, '3.5秒守ると約半分、離した直後は減りも回復もしない ' + g + '→' + g2); }
-console.log(fail ? fail + ' 件失敗' : 'すべて成功'); process.exit(fail ? 1 : 0);
 
 // 2026-11-28 居合がなくなった後の決着名: 一閃・紙一重・流転・疾風
 { const fin = (o) => { const s = new A.Sim({ toWin: 2 }); s.p[0].x = 600 * A.FP; s.p[1].x = 700 * A.FP; if (o.last) s.wins = [1, 1];
@@ -381,3 +380,11 @@ console.log(fail ? fail + ' 件失敗' : 'すべて成功'); process.exit(fail ?
     r.push((hp - b.hp === 2000 && !swapped && b.st === 'down' && Math.abs(b.x - bx) < 2 * A.FP) ? 'o' : 'x(' + (hp - b.hp) + ',' + swapped + ',' + b.st + ')'); }
 
   ok(r.every(v => v === 'o'), '居合は中央・遠め・画面端でも当たり、入れ替わらず、相手はその場でダウン ' + r.join(' ')); }
+// 羽跳がカウンターに当たったら、跳んだ側は抜けずに手前で止まり、カウンターの反撃が当たる
+{ const r = [];
+  for (const D of [250, 330]) { const s = new A.Sim({ toWin: 9, kits: ['common', 'yata'] }); s.p[0].x = 600 * A.FP; s.p[1].x = (600 + D) * A.FP; s.p[0].face = 1; s.p[1].face = -1; let c = 0, h = 0;
+    for (let k = 0; k < 80; k++) { s.step([k === 6 ? I({ K: 'd' }) : I(), k === 0 ? I({ K: 'u', L: 1 }) : k < 9 ? I({ L: 1 }) : I()]);
+      for (const e of s.ev) { if (e.t === 'counter') c++; if (e.t === 'hit' && e.mv === 'ctrHit') h++; } s.ev = []; }
+    r.push(c && h ? 'o' : 'x'); }
+  ok(r.every(v => v === 'o'), '羽跳がカウンターに当たると手前で止まり、反撃が当たる ' + r.join(' ')); }
+console.log(fail ? fail + ' 件失敗' : 'すべて成功'); process.exit(fail ? 1 : 0);

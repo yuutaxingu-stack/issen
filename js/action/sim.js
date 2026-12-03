@@ -12,12 +12,14 @@ const WALL_L = 40 * FP, WALL_R = 1560 * FP;
 const PLATS = [{ x0: 330 * FP, x1: 630 * FP, y: 190 * FP }, { x0: 970 * FP, x1: 1270 * FP, y: 190 * FP }];
 const PH = { walk: 340, dash: 800, airMax: 520, airAcc: 70, grav: 62, fallMax: 1150, ffall: 1700, jumpS: 1150, jumpF: 1550, jump2: 1350,
              wallVX: 750, wallVY: 1350, gFric: 90, roll: 650 };
-const HP_MAX = 10000, GD_MAX = 10000;
+const HP_MAX = 10000, GD_MAX = 4000; // ガードの耐久は前の10000の40%（2026-12-03 ユーザー指定）
+const GD_LOW = GD_MAX / 5;           // これ以下でガードが赤くなる（耐久の2割）
 const C = {
   gdRegenDelay: 60,   // 守を離してから回復が始まるまで
-  gdRegen: 0,         // 1Fの回復量。ガードは自然には回復しない（2026-11-28 ユーザー指定。前は33＝約 毎秒20）
+  gdRegenF: 480,      // 守っていないとき、0から満タンまで回復するF（8秒。2026-12-03 ユーザー指定）
+  gdDrainF: 420,      // 守り続けると、満タンから割れるまでのF（7秒。2026-12-03 ユーザー指定）
   stunF: 90,          // 気絶
-  stunRecoverGd: 5000,// 気絶が終わった後のガード（耐久の半分から。居合で気絶が解けても同じ）
+  stunRecoverGd: GD_MAX,// 気絶から戻ったらガードは満タン（居合で気絶が解けても同じ。2026-12-03 ユーザー指定）
   slideF: 30,         // ダッシュ中の守で滑る長さ（0.5秒）
   roundF: 7200,       // 120秒
   sdF: 3600,          // サドンデスの長さ
@@ -141,7 +143,7 @@ function newPlayer(i){
   return { i, x: (i ? 1000 : 600) * FP, y: 0, vx: 0, vy: 0, face: i ? -1 : 1, ground: true, plat: -1,
     st: 'idle', f: 0, mv: null, mvf: 0, hitDone: false, chainReq: false, chargeF: 0, power: 0,
     jumps: 1, adUsed: false, ff: false, dropF: 0,
-    hp: HP_MAX, gd: GD_MAX, gdRe: false, gdDelay: 0, stun: 0, hs: 0, kd: false, nokd: false, dfall: false, pjCut: false, haneUsed: false, haneN: 0, hane2: false, hdx: 0, hdy: 0, hq: null, ecl: 0, fuku: 0, ebuf: 0, chg: 0, sjOK: false, sjHit: false, hold: 0, keep: false,
+    hp: HP_MAX, gd: GD_MAX, gdRe: false, gdDelay: 0, gdAcc: 0, stun: 0, hs: 0, kd: false, nokd: false, dfall: false, pjCut: false, haneUsed: false, haneN: 0, hane2: false, hdx: 0, hdy: 0, hq: null, ecl: 0, fuku: 0, ebuf: 0, chg: 0, sjOK: false, sjHit: false, hold: 0, keep: false,
     pi: NOIN, inp: NOIN, buf: { A: 0, J: 0, G: 0 }, hEdge: 0, holdA: 0, lastG: 99, downT: 0,
     combo: 0, comboDmg: 0, comboFirst: null, lastMv: null, sameCnt: 0,
     stunCount: 0, gdLow: false, touched: false, wallF: 0, kit: 'common', dashRoll: false, slideV: 0, slideF: 30, s1Used: false, rk: 'fwd', ak: 'airN', adx: 0, ady: 0 };
@@ -453,10 +455,29 @@ Sim.prototype.update = function(p, o){
     p.stun--;
     if (p.stun <= 0) { p.st = 'idle'; p.gd = C.stunRecoverGd; p.gdRe = false; this.ev.push({ t: 'stunEnd', p: p.i }); }
   }
-  if (p.gdRe && p.st !== 'stun') { p.gd = C.stunRecoverGd; p.gdRe = false; } // 居合などで気絶が解けても、ガードは半分から
-  // ガードの回復
-  if (p.st === 'guard' || p.st === 'bstun' || p.st === 'stun') p.gdDelay = 0;
-  else { p.gdDelay++; if (p.gdDelay > C.gdRegenDelay && p.gd < GD_MAX) p.gd = Math.min(GD_MAX, p.gd + C.gdRegen); }
+  if (p.gdRe && p.st !== 'stun') { p.gd = C.stunRecoverGd; p.gdRe = false; } // 居合などで気絶が解けても、ガードは満タンに戻る
+  // ガードの持続減少と回復。1Fあたり GD_MAX/F を、端数を gdAcc に貯めて整数のまま進める（どの端末でも同じ結果）
+  if (p.st === 'guard' || p.st === 'bstun') {
+    if (p.gdDelay > 0) p.gdAcc = 0;
+    p.gdDelay = 0;
+    p.gdAcc += GD_MAX; const n = Math.floor(p.gdAcc / C.gdDrainF); p.gdAcc -= n * C.gdDrainF;
+    p.gd -= n; if (p.gd <= GD_LOW) p.gdLow = true;
+    if (p.gd <= 0) { // 守り続けて割れた
+      const o = this.p[1 - p.i];
+      p.gd = 0; p.gdAcc = 0; p.gdRe = true; p.st = 'stun'; p.stun = C.stunF; p.stunCount++; p.vx = 0; p.hs = 0;
+      this.hitstop = 14;
+      this.ev.push({ t: 'break', p: p.i, by: o.i, x: p.x, y: p.y + 60 * FP, mv: null, held: true });
+      o.combo = 0;
+    }
+  } else if (p.st === 'stun') { p.gdDelay = 0; p.gdAcc = 0; }
+  else {
+    if (p.gdDelay === 0) p.gdAcc = 0;
+    p.gdDelay++;
+    if (p.gdDelay > C.gdRegenDelay && p.gd < GD_MAX) {
+      p.gdAcc += GD_MAX; const n = Math.floor(p.gdAcc / C.gdRegenF); p.gdAcc -= n * C.gdRegenF;
+      p.gd = Math.min(GD_MAX, p.gd + n);
+    }
+  }
 };
 
 Sim.prototype.physics = function(p){
@@ -697,7 +718,7 @@ Sim.prototype.applyHit = function(a, d, m, s, pj){
   if (m.grab && !guarding) { a.hitDone = false; return; }       // 組み打ちはガード中の相手だけ
   if (guarding && !m.iai && !m.unblock) {
     d.gd -= gdBase; d.touched = true; d.gdDelay = 0;
-    if (d.gd <= 2000) d.gdLow = true;
+    if (d.gd <= GD_LOW) d.gdLow = true;
     if (d.gd <= 0) {
       d.gd = 0; d.gdRe = true; d.st = 'stun'; d.stun = C.stunF; d.stunCount++; d.vx = dir * 500;
       this.hitstop = 14;
@@ -871,11 +892,11 @@ Sim.prototype.hash = function(){
   let h = 2166136261 >>> 0;
   const mix = v => { h ^= (v | 0); h = Math.imul(h, 16777619) >>> 0; };
   mix(this.frame); mix(this.hitstop); mix(this.lock ? this.lock.f : 0); for (const q of this.pj) { mix(q.x); mix(q.y); mix(q.life); }
-  for (const p of this.p) { if (p.tree) { mix(p.tree.x); mix(p.tree.hp); mix(p.tree.stage); mix(p.tree.n); mix(p.tree.big); } mix(p.x); mix(p.y); mix(p.vx); mix(p.vy); mix(p.hp); mix(p.gd); mix(p.stun); mix(p.mvf); mix(p.f); mix(p.hs); mix(p.fuku); mix(p.ebuf); mix(p.gdRe ? 1 : 0); mix(p.st.length * 31 + p.st.charCodeAt(0)); }
+  for (const p of this.p) { if (p.tree) { mix(p.tree.x); mix(p.tree.hp); mix(p.tree.stage); mix(p.tree.n); mix(p.tree.big); } mix(p.x); mix(p.y); mix(p.vx); mix(p.vy); mix(p.hp); mix(p.gd); mix(p.gdAcc); mix(p.stun); mix(p.mvf); mix(p.f); mix(p.hs); mix(p.fuku); mix(p.ebuf); mix(p.gdRe ? 1 : 0); mix(p.st.length * 31 + p.st.charCodeAt(0)); }
   return h;
 };
 
-const API = { CROW, ECL, ECLN, SHOKI, FUKU, SJ, HANE, GROW, curBox, treeBox, TREE, PETAL, Sim, MV, FIN, KIT, DG, SHOT, C, PH, FP, PLATS, WALL_L, WALL_R, HP_MAX, GD_MAX, SMASH_MIN, SMASH_MAX, NOIN, invuln, hurt, box };
+const API = { CROW, ECL, ECLN, SHOKI, FUKU, SJ, HANE, GROW, curBox, treeBox, TREE, PETAL, Sim, MV, FIN, KIT, DG, SHOT, C, PH, FP, PLATS, WALL_L, WALL_R, HP_MAX, GD_MAX, GD_LOW, SMASH_MIN, SMASH_MAX, NOIN, invuln, hurt, box };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 else root.IssenAction = API;
 })(typeof window !== 'undefined' ? window : globalThis);

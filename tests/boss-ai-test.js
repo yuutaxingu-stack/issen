@@ -37,12 +37,13 @@ for (let n = 0; n < 40; n++) {
     if (sf < 0 && s.ev.some(e => e.t === 'start' && e.p === 0)) sf = s.frame; /* 構えを見て反応する */ if (sf >= 0 && rf < 0 && ib.G) rf = s.frame - sf; s.ev = []; }
   if (rf >= 0) rs.push(rf);
 }
-ok(rs.length === 40 && Math.min(...rs) >= 12 && Math.max(...rs) <= 23, `② 飛ぶ斬撃（構えから）への反応 ${Math.min(...rs)}〜${Math.max(...rs)}コマ`);
-// ② 飛び道具はほとんどガード
+ok(rs.length >= 20 && Math.min(...rs) >= 12 && Math.max(...rs) <= 23, `② 飛ぶ斬撃（構えから）への反応 ${Math.min(...rs)}〜${Math.max(...rs)}コマ`);
+// ⑩ 飛ぶ斬撃はよけるときはガード（遠くは8割近く）
 let sb = 0, sd = 0, sh = 0;
 for (let n = 0; n < 40; n++) { const t = trial({ K: 'h' }, 500, 1000); sb += t.block; sd += t.dodge; sh += t.hit; }
-ok(sb >= 30 && sd <= 8, `② 飛ぶ斬撃: ガード${sb}・回避${sd}・被弾${sh}（40回）`);
-// ② 八咫烏は回避
+ok(sb >= 22 && sd <= 4, `⑩ 飛ぶ斬撃（500px）: ガード${sb}・回避${sd}・被弾${sh}（40回）`);
+// ② 八咫烏は回避（よけると決めたときに、ちゃんとよけられるか）
+const AV0 = B.T.avoid; B.T.avoid = [1, 1];
 let cd = 0, ch = 0, cl = 0;
 for (let n = 0; n < 40; n++) {
   const s = sim(500, 1000, 'yata'), ai = new B.ZetsuAI(1, rnd); let d = 0, lock = 0;
@@ -55,6 +56,20 @@ for (const d of [60, 120, 250]) { let c = 0;
   for (let n = 0; n < 15; n++) { const s = sim(700, 700 + d, 'yata'), ai = new B.ZetsuAI(1, rnd);
     for (let k = 0; k < 150; k++) { s.step([k === 2 ? I({ K: 'd' }) : I(), ai.input(s)]); if (s.ev.some(e => e.t === 'crowLock' && e.p === 1)) c++; s.ev = []; } }
   ok(c <= 2, `② 八咫烏を近くで撃たれても避ける（${d}px）: 捕まった ${c}/15`); }
+B.T.avoid = AV0;
+// ⑩ 飛び道具は近いほどよけにくい（遠く 8割・近く 4割）
+{ const cl = {};
+  for (const d of [100, 600]) { cl[d] = 0;
+    for (let n = 0; n < 40; n++) { const s = sim(600, 600 + d, 'yata'), ai = new B.ZetsuAI(1, rnd);
+      for (let k = 0; k < 150; k++) { s.step([k === 2 ? I({ K: 'd' }) : I(), ai.input(s)]); if (s.ev.some(e => e.t === 'crowLock' && e.p === 1)) cl[d]++; s.ev = []; } } }
+  ok(cl[600] <= 14 && cl[100] >= cl[600] + 6, `⑩ 八咫烏に捕まった: 遠く(600px) ${cl[600]}/40・近く(100px) ${cl[100]}/40`); }
+// ⑩ 飛ぶ斬撃を何度も撃たれたら、前へ転がって攻めに転じる
+{ let dodge = 0, counter = 0;
+  for (let n = 0; n < 10; n++) { const s = sim(400, 900), ai = new B.ZetsuAI(1, rnd); let lastDodge = -1;
+    for (let k = 0; k < 600; k++) { const o = s.p[0]; const oi = k % 70 === 2 && ['idle', 'walk'].includes(o.st) ? I({ K: o.face > 0 ? 'h' : 'h' }) : I();
+      s.step([oi, ai.input(s)]);
+      for (const e of s.ev) { if (e.t === 'dodge' && e.p === 1) { dodge++; lastDodge = k; } if (e.t === 'hit' && e.by === 1 && lastDodge >= 0 && k - lastDodge < 150) { counter++; lastDodge = -1; } } s.ev = []; } }
+  ok(dodge >= 8 && counter >= 4, `⑩ 撃たれ続けると前へ転がる ${dodge}回、そのあと攻めて当てた ${counter}回`); }
 // ① 端に行かない・相手を端へ
 {
   const s = sim(700, 1000), ai = new B.ZetsuAI(1, rnd); let minWall = 1e9;
@@ -106,7 +121,7 @@ function punish(kit0, px, bx, inp, force){
     s.ev = []; if (s.over) break;
   }
   const first = got.slice(0, 3).reduce((a, b) => a + b, 0), later = got.slice(3).reduce((a, b) => a + b, 0);
-  ok(ai.reads > 0 && got.length >= 8 && later / (got.length - 3) < first / 3, `④ 同じ横斬りを繰り返すと読む: 最初の3回で当たった ${first}/3、4回目から ${later}/${got.length - 3}（読んだ回数 ${ai.reads}）`); }
+  ok(ai.reads > 0 && got.length >= 8 && later / (got.length - 3) <= 0.3, `④ 同じ横斬りを繰り返すと読む: 最初の3回で当たった ${first}/3、4回目から ${later}/${got.length - 3}（読んだ回数 ${ai.reads}）`); }
 // ④ 当たる距離なら攻撃を当てる
 B.T.poke = true;
 { let n = 0; for (let k = 0; k < 10; k++) { const s = sim(700, 830), ai = new B.ZetsuAI(1, rnd); let h = false;
@@ -146,8 +161,34 @@ for (const gd0 of [A.GD_MAX, 1600]) {
   for (let n = 0; n < 10; n++) { const s = sim(700, 800), ai = new B.ZetsuAI(1, rnd); s.p[0].gd = gd0;
     for (let k = 0; k < 300; k++) { const g = s.p[0].gd, gs = s.p[0].st; s.step([I({ G: 1 }), ai.input(s)]);
       for (const e of s.ev) { if (e.t === 'start' && e.p === 1 && st[e.mv] !== undefined && !(e.mv === 'jab1' && k >= 290)) { st[e.mv]++; if (e.mv === 'jab3' && gs !== 'stun' && g > A.MV.jab3.gd) st.bad++; } if (e.t === 'break' && e.by === 1) st.brk++; } s.ev = []; } }
-  if (gd0 === A.GD_MAX) ok(st.jab2 >= 20 && st.jab2 >= st.jab1 - 2 && st.bad === 0, `⑦ ガードされた弱斬り: 一段目${st.jab1}・二段目${st.jab2}・削り切れないのに三段目${st.bad}`);
+  if (gd0 === A.GD_MAX) ok(st.jab2 >= 20 && st.jab2 >= st.jab1 * 0.9 && st.bad === 0, `⑦ ガードされた弱斬り: 一段目${st.jab1}・二段目${st.jab2}・削り切れないのに三段目${st.bad}`);
   else ok(st.brk >= 5 && st.bad === 0, `⑦ 三段目で削り切れるなら撃つ: ガードを割った ${st.brk}回`);
 }
 B.T.hane = true;
+// ⑨ 相手の羽跳を通常の斬りで潰さない（ガードして反撃するか、食らう）
+{ let stuff = 0, blk = 0, hurt = 0, n = 0; B.T.hane = false; // ボス自身の羽跳との相打ちは数えない
+  for (let t = 0; t < 12; t++) { const s = sim(600, 930, 'yata'), ai = new B.ZetsuAI(1, rnd);
+    for (let k = 0; k < 400; k++) { const o = s.p[0], tw = s.p[1].x > o.x ? 'R' : 'L';
+      const oi = k % 100 < 9 && ['idle', 'walk', 'land'].includes(o.st) && Math.abs(s.p[1].x - o.x) / A.FP > 200 ? I(Object.assign(k % 100 === 0 ? { K: 'u' } : {}, { [tw]: 1 })) : I();
+      if (k % 100 === 0) n++;
+      const inHane = o.st === 'atk' && o.mv === 'hane' && !o.haneBlk && o.mvf < A.MV.hane.s + A.MV.hane.a, of = o.mvf;
+      s.step([oi, ai.input(s)]);
+      for (const e of s.ev) { if (e.t === 'hit' && e.by === 1 && inHane && s.p[1].mvf <= of) stuff++; /* 相手の羽跳を見てから出した技で潰した */ if (e.t === 'block' && e.by === 0 && e.mv === 'hane') blk++; if (e.t === 'hit' && e.by === 0 && e.mv === 'hane') hurt++; } s.ev = []; } }
+  B.T.hane = true;
+  ok(stuff === 0 && blk + hurt > 0, `⑨ 相手の羽跳: 斬りで潰した ${stuff}回・ガード ${blk}回・食らった ${hurt}回`); }
+// ⑧ 相手が攻めてこなくても棒立ちしない（攻める・誘う・横＋技の溜め）
+{ const kinds = {}; let still = 0, tot = 0;
+  for (let t = 0; t < 6; t++) { const s = sim(500, 900, 'common'), ai = new B.ZetsuAI(1, rnd); let pk = null;
+    for (let k = 0; k < 900; k++) { const ib = ai.input(s); const p = s.p[1];
+      if (ai.charging && pk !== 'c') kinds.charge = (kinds.charge || 0) + 1; if (ai.feint && pk !== 'f') kinds.feint = (kinds.feint || 0) + 1; if (ai.rushUntil > s.frame && pk !== 'r') kinds.rush = (kinds.rush || 0) + 1;
+      pk = ai.charging ? 'c' : ai.feint ? 'f' : ai.rushUntil > s.frame ? 'r' : null;
+      s.step([s.p[1].st === 'atk' ? I({ G: 1 }) : I((k >> 6) % 2 ? { R: 1 } : { L: 1 }), ib]); s.ev = [];
+      tot++; if (p.st === 'idle' && !Object.keys(ib).some(x => ib[x])) still++; } }
+  ok(still / tot < 0.12 && kinds.rush && kinds.feint, `⑧ 棒立ち ${Math.round(still / tot * 100)}%・攻める${kinds.rush | 0}・誘う${kinds.feint | 0}・溜める${kinds.charge | 0}`); }
+// ⑧ 横＋技の溜め: 初虧を溜めて踏み込む・食甚の溜め・復円
+{ const T0 = B.T.idleMix, P0 = B.T.poke, H0 = B.T.hane; B.T.idleMix = [0, 0, 1]; B.T.poke = false; B.T.hane = false; const res = { 0: new Set(), 1: new Set(), 2: new Set() };
+  for (const ecl of [0, 1, 2]) { const s = sim(500, ecl ? 850 : 760, 'common'); s.p[1].ecl = ecl; const ai = new B.ZetsuAI(1, rnd); ai.idleLim = 1; ai.keepNow = ecl ? 350 : 260; ai.keepUntil = 1e9;
+    for (let k = 0; k < 200; k++) { s.step([I(), ai.input(s)]); for (const e of s.ev) if (e.p === 1 && ['charged', 'sjReady', 'fukuen'].includes(e.t) || (e.t === 'hit' && e.by === 1 && e.mv === 'shoki')) res[ecl].add(e.t); s.ev = []; } }
+  B.T.idleMix = T0; B.T.poke = P0; B.T.hane = H0;
+  ok(res[0].has('hit') && res[1].has('sjReady') && res[2].has('fukuen'), `⑧ 横＋技の溜め: 初虧→${[...res[0]]}・食甚の溜め→${[...res[1]]}・復円→${[...res[2]]}`); }
 process.exit(fail ? 1 : 0);

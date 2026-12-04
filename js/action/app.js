@@ -648,9 +648,9 @@ function drawFighter(p, fr){
   c.lineWidth = 7; c.beginPath(); c.moveTo(hx, hy); c.lineTo(shx, shy); c.stroke();
   if (CO) { c.save(); CO.draw(c, cos, 'body', cg); c.restore(); }
   // 帯
-  c.strokeStyle = col.main; c.lineWidth = 6; c.beginPath(); c.moveTo(hx - 6, hy + 4); c.lineTo(hx + 7, hy + 6); c.stroke();
+  if (!(CO && CO.LIST[cos] && CO.LIST[cos].dress)) { c.strokeStyle = col.main; c.lineWidth = 6; c.beginPath(); c.moveTo(hx - 6, hy + 4); c.lineTo(hx + 7, hy + 6); c.stroke(); } // 和服の衣装は帯も衣装が描く
   // 鞘
-  c.strokeStyle = '#2a2622'; c.lineWidth = 4; c.beginPath(); c.moveTo(hx + 4, hy + 6); c.lineTo(hx - 34, hy - 8); c.stroke();
+  if (!lookOf((GAME.kats || [])[p.i]).ns) { c.strokeStyle = '#2a2622'; c.lineWidth = 4; c.beginPath(); c.moveTo(hx + 4, hy + 6); c.lineTo(hx - 34, hy - 8); c.stroke(); } // 市販の木刀の鞘はフィルムなので見せない
   // 頭
   const hd = rad(P.lean + P.head);
   const hcx = shx + Math.sin(hd) * 15, hcy = shy + Math.cos(hd) * 15;
@@ -674,6 +674,9 @@ function drawFighter(p, fr){
     c.save(); c.translate(hnx, hny); c.rotate(sa); c.scale(k * KIMG_W / 300, k * KIMG_H / 36);
     if (lk.t === '幻' || lk.t === '絶') { c.shadowColor = (lk.s && lk.s.glow) || 'rgba(255,255,255,.8)'; c.shadowBlur = 6; }
     c.drawImage(kc, -KTSUBA * 300 / KIMG_W, -18); c.restore();
+  } else if (P.sheath && lookOf((GAME.kats || [])[p.i]).ns && katCanvas((GAME.kats || [])[p.i])) { // 市販の木刀: 鞘は透明なフィルムなので、納めた木刀が腰に透けて見える（柄を前に、刃を後ろへ）
+    const kn = katCanvas((GAME.kats || [])[p.i]), k = 82 / (KIMG_W - KTSUBA), an = Math.atan2(-14, -38);
+    c.save(); c.translate(hx + 10, hy + 8); c.rotate(an); c.scale(k * KIMG_W / 300, -k * KIMG_H / 36); c.drawImage(kn, -KTSUBA * 300 / KIMG_W, -18); c.restore();
   } else if (!P.sheath) {
     c.strokeStyle = '#2b2520'; c.lineWidth = 5; c.beginPath(); c.moveTo(hnx - Math.cos(sa) * 12, hny - Math.sin(sa) * 12); c.lineTo(hnx, hny); c.stroke();
     c.strokeStyle = '#c9a54a'; c.lineWidth = 3; c.beginPath(); c.moveTo(hnx + Math.cos(sa + 1.57) * 5, hny + Math.sin(sa + 1.57) * 5); c.lineTo(hnx - Math.cos(sa + 1.57) * 5, hny - Math.sin(sa + 1.57) * 5); c.stroke();

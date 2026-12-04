@@ -387,4 +387,13 @@ ok(A.GD_MAX === 4000, 'ガードの耐久は前（10000）の40% = ' + A.GD_MAX)
       for (const e of s.ev) { if (e.t === 'counter') c++; if (e.t === 'hit' && e.mv === 'ctrHit') h++; } s.ev = []; }
     r.push(c && h ? 'o' : 'x'); }
   ok(r.every(v => v === 'o'), '羽跳がカウンターに当たると手前で止まり、反撃が当たる ' + r.join(' ')); }
+// 起き上がり（2026-12-04）: 起き上がり中に押した斬は起きた瞬間に出て、起きた後8Fの無敵で重ねに潰されない。起き上がり斬りは持続まで無敵。跳で起きても勝手に跳ばない
+{ const mk = () => { const s = new A.Sim({ toWin: 2 }); s.p[0].x = 600 * A.FP; s.p[1].x = 650 * A.FP; s.p[1].face = -1; s.p[1].st = 'down'; s.p[1].f = 0; s.p[1].ground = true; return s; };
+  for (const off of [-2, 0, 2, 4, 6]) { const s = mk(); s.step([I(), I({ J: 1 })]); const hp1 = s.p[1].hp;
+    for (let k = 0; k < 90; k++) s.step([k === 25 + off ? I({ A: 1, C: 'n' }) : I(), k === 12 ? I({ A: 1, C: 'n' }) : I()]);
+    ok(s.p[1].hp === hp1, '起き上がりの終わり' + off + 'Fに重ねた弱斬りを、起きてすぐの斬りで食らわない'); }
+  for (const off of [0, 8, 16, 20]) { const s = mk(); s.p[1].f = 5; const hp1 = s.p[1].hp; let won = false;
+    for (let k = 0; k < 80; k++) { const h0 = s.p[0].hp; s.step([k === 5 + off ? I({ A: 1, C: 'n' }) : I(), k === 1 ? I({ A: 1 }) : I()]); if (s.p[0].hp < h0) won = true; }
+    ok(s.p[1].hp === hp1 && won, '起き上がり斬りは重ね(' + off + 'F)に勝つ'); }
+  { const s = mk(); s.p[1].f = 10; let jumped = false; for (let k = 0; k < 80; k++) { s.step([I(), k === 2 ? I({ J: 1 }) : I()]); if (!s.p[1].ground) jumped = true; } ok(!jumped, '跳で起きても起きた後に跳ばない'); } }
 console.log(fail ? fail + ' 件失敗' : 'すべて成功'); process.exit(fail ? 1 : 0);

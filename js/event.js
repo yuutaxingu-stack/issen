@@ -66,8 +66,9 @@ function render(){
   $('e_items').innerHTML = S.items.map(i => {
     const done = i.lim != null && i.n >= i.lim, short = S.feathers < i.price;
     const left = i.lim != null && i.lim > 1 ? `<small>あと${Math.max(0, i.lim - i.n)}回</small>` : '';
-    const art = i.kind === 'costume' ? `<canvas class="fig" data-cos="${esc(i.arg)}" width="120" height="150"></canvas>` : `<span class="ico ${esc(i.kind)}">${{ katana: '刀', title: '名', coins: '銭', steel: '鋼' }[i.kind] || ''}</span>`;
-    const tier = i.kind === 'costume' && CO.LIST[i.arg] ? CO.LIST[i.arg].tier : i.kind === 'katana' ? '限' : '';
+    const KIMG = { bokuto: 'assets/katana_bokuto.png' }; // 絵のある刀は絵で見せる（刃が上）
+    const art = i.kind === 'costume' ? `<canvas class="fig" data-cos="${esc(i.arg)}" width="120" height="150"></canvas>` : i.kind === 'katana' && KIMG[i.arg] ? `<span class="ico katana img"><img src="${KIMG[i.arg]}" alt=""></span>` : `<span class="ico ${esc(i.kind)}">${{ katana: '刀', title: '名', coins: '銭', steel: '鋼' }[i.kind] || ''}</span>`;
+    const tier = i.kind === 'costume' && CO.LIST[i.arg] ? CO.LIST[i.arg].tier : i.kind === 'katana' ? (KIMG[i.arg] ? '絶' : '限') : '';
     return `<div class="item${done ? ' done' : ''}${!i.ready ? ' wait' : ''}">${art}<div class="it">${tier ? `<span class="tg" style="--tc:${TIERC[tier] || '#c9a54a'}">${tier}</span>` : ''}<b>${esc(i.name)}</b><small>${esc(i.note)}</small>${left}</div>
       <button type="button" data-buy="${esc(i.id)}" ${done || !i.ready || short ? 'disabled' : ''}>${!i.ready ? '準備中' : done ? '替えた' : `<span class="fe"></span>${i.price}`}</button></div>`;
   }).join('');

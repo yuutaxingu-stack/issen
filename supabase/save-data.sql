@@ -132,7 +132,8 @@ alter table public.gacha_boxes add column if not exists open boolean not null de
 insert into public.gacha_boxes (id, ord, mei, pick, z_new, z_old, open) values
   -- BOXES-BEGIN
   ('b1', 1, '第一弾', 'ouka', 0.5, 0.1, true),
-  ('b2', 2, '第二弾', 'yata', 0.3, 0.1, false)
+  ('b2', 2, '第二弾', 'yata', 0.3, 0.1, false),
+  ('ev1', 3, '八咫降臨', null, 0.3, 0.1, false)
   -- BOXES-END
 on conflict (id) do update set ord = excluded.ord, mei = excluded.mei, pick = excluded.pick, z_new = excluded.z_new, z_old = excluded.z_old;
 
@@ -191,9 +192,12 @@ insert into public.katana_catalog (id, tier, box) values
   ('yogarasu', '極', 'b2'),
   ('kaiki', '幻', 'b2'),
   ('iwato', '幻', 'b2'),
-  ('yata', '絶', 'b2')
+  ('yata', '絶', 'b2'),
+  ('bokuto', '絶', 'ev1')
   -- KATANA-END
 on conflict (id) do update set tier = excluded.tier, box = excluded.box;
+-- イベントのショップの刀（箱 ev1、2026-12-04 市販の木刀）はガチャにも玉鋼で鍛える一覧にも入れない
+update public.katana_catalog set in_gacha = false where box = 'ev1' and in_gacha;
 
 -- ---------- 中で使う小さな処理（ゲームからは呼べない） ----------
 -- 数を安全に取り出す（数でなければ 0、0〜上限におさめる）

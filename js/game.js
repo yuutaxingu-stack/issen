@@ -243,7 +243,9 @@ const KATANA=[
   {id:'yogarasu',box:'b2',mei:'夜鴉',yomi:'よがらす',tier:'極',wrap:[30,20,40],metal:'black',blade:[90,60,140,0.42],lore:'夜に鳴く鴉は凶事の兆し。斬られた者だけがその声を聞く。',slash:{col:'#efe6ff',glow:'rgba(140,90,230,1)',double:true,thick:1.3}},
   {id:'kaiki',box:'b2',mei:'皆既',yomi:'かいき',tier:'幻',wrap:[16,16,20],metal:'silver',blade:'iris',lore:'日が欠けきる一瞬。昼の空に星が出る。',slash:{rainbow:true,glow:'rgba(230,230,255,1)',double:true,thick:1.5}},
   {id:'iwato',box:'b2',mei:'岩戸',yomi:'いわと',tier:'幻',wrap:[150,120,80],metal:'gold',blade:[255,240,200,0.5],lore:'日が隠れた岩の戸。開けば世に光が戻る。',slash:{col:'#fffbe8',glow:'rgba(255,230,150,1)',double:true,thick:1.6}},
-  {id:'yata',box:'b2',mei:'八咫',yomi:'やた',tier:'絶',src:'assets/katana_yata.png?v=3',up:true,lore:'日を覆う黒に、三本足の烏が道を示す。抜けば空が欠け、羽が降る。',slash:{col:'#000000',glow:'rgba(255,255,255,1)',double:true,thick:1.7,feathers:true}}
+  {id:'yata',box:'b2',mei:'八咫',yomi:'やた',tier:'絶',src:'assets/katana_yata.png?v=3',up:true,lore:'日を覆う黒に、三本足の烏が道を示す。抜けば空が欠け、羽が降る。',slash:{col:'#000000',glow:'rgba(255,255,255,1)',double:true,thick:1.7,feathers:true}},
+  // ---- イベント「八咫降臨」のショップの一振り（ガチャには入らない。箱 ev1 は公開前＝神様と持ち主だけに見える）。鞘はフィルムなので描かない（nosaya） ----
+  {id:'bokuto',box:'ev1',mei:'市販の木刀',yomi:'しはんのぼくとう',tier:'絶',src:'assets/katana_bokuto.png',up:true,nosaya:true,lore:'土産物屋の店先で、値札を付けたまま売られていた一振り。銘も由来もない。それでも、振る者が振れば森が応える。',slash:{col:'#13240e',glow:'rgba(150,205,110,1)',double:true,thick:1.7,leaves:true}}
 ];
 const KMAP={}; KATANA.forEach(k=>KMAP[k.id]=k);
 // 描いた絵がある刀（src）は、その絵を読み込んでから作り直す
@@ -257,7 +259,9 @@ const METAL={gold:null,silver:[198,204,214],copper:[206,122,82],black:[44,40,38]
 const BOXES=[{id:'b1',mei:'第一弾',pick:'ouka',zNew:0.5,note:'リリース記念'},
   {id:'b2',mei:'第二弾',pick:'yata',zNew:0.3,pre:true,
    // 全員に公開した直後に開くお知らせの下書き（神様が直してから載せる）
-   news:{title:'第二弾 八咫 解禁',body:'日が欠ける。\n黒い羽が一枚、竹の葉に落ちる。\n\n第二弾の箱が開きました。目玉は絶「八咫」。八咫烏を宿す一振りで、日食の黒と輝く白をまといます。\n\n八咫は第二弾の箱からだけ出ます。出る確率は0.3%です。第一弾の桜華は、これより0.1%になります。\n\n八咫を持つ者の戦場は、枯れ木の野と欠けていく日に変わります。互いに後がなくなれば、日は皆既に沈みます。\n\n新・一閃では、八咫だけの業が使えます。羽で宙を跳ぶ「羽跳」、日の欠け満ちを刃に移す「初虧・食甚・復円」。まだ明かせぬ業も、闇の向こうに。\n\nガチャから、日を喰らう一振りを。'}}];
+   news:{title:'第二弾 八咫 解禁',body:'日が欠ける。\n黒い羽が一枚、竹の葉に落ちる。\n\n第二弾の箱が開きました。目玉は絶「八咫」。八咫烏を宿す一振りで、日食の黒と輝く白をまといます。\n\n八咫は第二弾の箱からだけ出ます。出る確率は0.3%です。第一弾の桜華は、これより0.1%になります。\n\n八咫を持つ者の戦場は、枯れ木の野と欠けていく日に変わります。互いに後がなくなれば、日は皆既に沈みます。\n\n新・一閃では、八咫だけの業が使えます。羽で宙を跳ぶ「羽跳」、日の欠け満ちを刃に移す「初虧・食甚・復円」。まだ明かせぬ業も、闇の向こうに。\n\nガチャから、日を喰らう一振りを。'}},
+  {id:'ev1',mei:'八咫降臨',pre:true,event:true} // イベントのショップの刀を入れる箱。ガチャには出さず、出た順の最後に置く（event）
+];
 let OPENB=null; // サーバーが教える、公開済みの箱 id（まだ知らなければ pre でない箱が公開済み）
 const ZNEW=0.3, ZOLD=0.1;
 const TIERRATE=[['上',28],['極',10],['幻',2]];
@@ -265,8 +269,8 @@ const boxOf=k=>k.box||'b1';
 const boxKats=b=>KATANA.filter(k=>boxOf(k)===b.id);
 const boxOpen=b=>OPENB?OPENB.includes(b.id):!b.pre;
 const boxSeen=b=>boxOpen(b)||GOD;                 // 見えてよい箱（公開前の箱は神様だけ）
-const katSeen=k=>{ const b=BOXES.find(x=>x.id===boxOf(k)); return !b||boxSeen(b); };
-function liveBoxes(){ return BOXES.filter(b=>boxKats(b).length&&boxSeen(b)); }
+const katSeen=k=>{ const b=BOXES.find(x=>x.id===boxOf(k)); return !b||boxSeen(b)||!!(b.event&&ARM&&ARM.owned&&ARM.owned[k.id]); }; // イベントの刀は手に入れた人にも見える
+function liveBoxes(){ return BOXES.filter(b=>!b.event&&boxKats(b).length&&boxSeen(b)); }
 function latestBox(){ const l=liveBoxes().filter(boxOpen); return l[l.length-1]; }   // 確率の上での最新（公開済みの中で）
 function boxZ(b){ return (b===latestBox()||!boxOpen(b))?(b.zNew!=null?b.zNew:ZNEW):ZOLD; }
 function boxRates(b){ const z=boxZ(b), has=t=>boxKats(b).some(k=>k.tier===t);
@@ -702,7 +706,7 @@ function drawBody(c,x,gy,h,face,J,o){
     return { hx:hp[0], hy:hp[1], shx:nk[0], shy:nk[1], hcx:hq[0], hcy:hq[1], lean:Math.atan2(nk[0]-hp[0],nk[1]-hp[1]), fr:tt*60, ink }; })();
   const cosL=L=>{ if(!CO) return; c.save(); c.translate(x,gy); c.scale(h*KC*face,-h*KC); CO.draw(c,o.cos,L,cgo); c.restore(); };
   cosL('back');
-  const tb=[hd[0]-0.065,hd[1]-0.012], band=!(CO&&IssenCostume.LIST[o.cos]&&IssenCostume.LIST[o.cos].band); // 衣装が鉢巻なら、いつもの鉢巻は巻かない
+  const tb=[hd[0]-0.065,hd[1]-0.012], CL=CO&&IssenCostume.LIST[o.cos], band=!(CL&&(CL.band||CL.dress)); // 衣装が鉢巻なら、いつもの鉢巻は巻かない。和服（dress）は鉢巻も帯も衣装に任せる
   if(band) poly([tb,[tb[0]-0.09,tb[1]+0.03+wav],[tb[0]-0.17,tb[1]+0.02-wav]],o.mono||o.col,lw*0.7);
   if(band) poly([tb,[tb[0]-0.08,tb[1]+0.06-wav],[tb[0]-0.14,tb[1]+0.085+wav]],o.mono||o.col,lw*0.6);
   poly([J.neck,J.eB,J.hB],ink,lw);
@@ -710,7 +714,7 @@ function drawBody(c,x,gy,h,face,J,o){
   poly([J.hip,J.kF,J.fF],ink,lw);
   poly([J.neck,J.hip],ink,lw*1.1);
   cosL('body');
-  poly([[J.hip[0]-0.05,J.hip[1]-0.02],[J.hip[0]+0.05,J.hip[1]-0.045]],o.mono||o.col,lw*1.35);
+  if(!(CL&&CL.dress)) poly([[J.hip[0]-0.05,J.hip[1]-0.02],[J.hip[0]+0.05,J.hip[1]-0.045]],o.mono||o.col,lw*1.35);
   const s2=[J.hip[0]+0.11,J.hip[1]-0.04]; let dx=0.36, dy=-0.12; const dl=Math.hypot(dx,dy); dx/=dl; dy/=dl;
   const s1=[s2[0]-dx*0.56,s2[1]-dy*0.56];
   const KD=o.kat&&o.kat.canvas?o.kat:null; const kimg=KD?(o.mono?KD.pale:KD.canvas):(o.mono?KIMG_PALE:(KIMG.complete&&KIMG.naturalWidth?KIMG:null));
@@ -718,8 +722,12 @@ function drawBody(c,x,gy,h,face,J,o){
   const SY=sayaOf(o.kat), simg=SY?(o.mono?SY.p:SY.c):null;   // 絶の刀は、その刀の鞘の絵を腰に差す
   const sayaAt=(m,full)=>{ const q=M(m); c.save(); c.translate(q[0],q[1]); c.rotate(Math.atan2(-dy,-dx*face)); c.scale(1,face);
     if(full) c.drawImage(simg,-KIMG_TSUBA*kk,-KT/2,KL,KT); else { const sx=KIMG_TSUBA+14; c.drawImage(simg,sx,0,KIMG_W-sx,KIMG_H,14*kk,-KT/2,(KIMG_W-sx)*kk,KT); } c.restore(); };
-  if(!simg) poly([s1,s2],o.mono||'#1d1512',lw*1.1);
-  if(!J.blade){
+  if(!simg&&!(o.kat&&o.kat.nosaya)) poly([s1,s2],o.mono||'#1d1512',lw*1.1); // 市販の木刀の鞘はフィルムなので見せない
+  if(!J.blade&&o.kat&&o.kat.nosaya&&kimg){
+    // 市販の木刀: 鞘は透明なフィルムなので、納めた木刀がそのまま透けて見える。溜めでは木刀ごと前へ滑る
+    const g=(o.glint||0)*0.1, q=M([s2[0]+dx*g,s2[1]+dy*g]); c.save(); c.translate(q[0],q[1]); c.rotate(Math.atan2(-dy,-dx*face)); c.scale(1,face);
+    c.drawImage(kimg,-KIMG_TSUBA*kk,-KT/2,KL,KT); c.restore();
+  } else if(!J.blade){
     // 居合の溜め: 柄が前へ滑り、鯉口から刀身がのぞく（鞘は腰に残る）
     const g=(o.glint||0)*0.1; const m=[s2[0]+dx*g,s2[1]+dy*g];
     if(simg&&g>0) sayaAt(s2,false);
@@ -850,11 +858,11 @@ function drawHUD(c,now,vw){
     if(G.mode==='online'&&zetsuOf(i)){ // 絶の刀の持ち主の印
       const zs=sz*0.95, zx=L?x0-6+bw2+6:x0+6-bw2-6-zs, zy=y-zs*0.5; c.save();
       const ZZ=window.IssenZetsu, zk=katOf(i).tier==='絶'?katOf(i):KMAP[ZZ&&NET.ids?ZZ.kat(NET.ids[i]):'ouka']; // 持たせている絶、なければ印の刀の色
-      const ZW=!!zk&&zt(zk).parts==='feather'; // 八咫は黒地に白
-      const zg=c.createLinearGradient(zx,zy,zx+zs,zy+zs); zg.addColorStop(0,ZW?'#2a2a30':'#c4142e'); zg.addColorStop(1,ZW?'#020203':'#4a0710');
-      c.shadowColor=ZW?'rgba(255,255,255,0.8)':'rgba(220,20,50,0.8)'; c.shadowBlur=10+Math.sin(performance.now()/300)*4; c.fillStyle=zg; c.fillRect(zx,zy,zs,zs);
+      const ZW=!!zk&&zt(zk).parts==='feather', ZL=!!zk&&zt(zk).parts==='leaf'; // 八咫は黒地に白、市販の木刀は深い緑
+      const zg=c.createLinearGradient(zx,zy,zx+zs,zy+zs); zg.addColorStop(0,ZW?'#2a2a30':ZL?'#4c7536':'#c4142e'); zg.addColorStop(1,ZW?'#020203':ZL?'#0e1a0b':'#4a0710');
+      c.shadowColor=ZW?'rgba(255,255,255,0.8)':ZL?'rgba(140,200,100,0.7)':'rgba(220,20,50,0.8)'; c.shadowBlur=10+Math.sin(performance.now()/300)*4; c.fillStyle=zg; c.fillRect(zx,zy,zs,zs);
       if(ZW){ c.shadowBlur=0; c.strokeStyle='#f2f2f6'; c.lineWidth=1; c.strokeRect(zx+0.5,zy+0.5,zs-1,zs-1); } c.restore();
-      txt(c,'絶',zx+zs/2,zy+zs/2,zs*0.72,DISPLAY,ZW?'#fbfbfd':'#f6dada','center'); }
+      txt(c,'絶',zx+zs/2,zy+zs/2,zs*0.72,DISPLAY,ZW?'#fbfbfd':ZL?'#e6f2d8':'#f6dada','center'); }
     txt(c,label,L?x0+lw/2-sz*0.1:x0-lw/2+sz*0.1,y,named?sz*0.6:sz,named?UIF:DISPLAY,COL[i].main,'center');
     for(let k=0;k<tw;k++){ const cx=L?x0+lw+sz*0.05+k*sz*0.62:x0-lw-sz*0.05-k*sz*0.62; c.beginPath(); c.arc(cx,y,sz*0.2,0,7);
       if(k<p.score){ c.fillStyle=COL[i].main; c.fill(); } else { c.strokeStyle=COL[i].main; c.lineWidth=1.5; c.stroke(); } }
@@ -1008,6 +1016,7 @@ function drawTitle(c,now){
   if(Z){ c.save(); const zg=c.createRadialGradient(VW*0.4,VH*0.5,VH*0.05,VW*0.45,VH*0.5,Math.max(VW,VH)*0.75); zg.addColorStop(0,ZT.bg[0]); zg.addColorStop(0.55,ZT.bg[1]); zg.addColorStop(1,ZT.bg[2]);
     c.fillStyle=zg; c.fillRect(0,0,VW,VH);
     if(ZT.sun==='eclipse'){ c.restore(); drawEclipse(c,ecx+R*0.55,ecy-R*0.35,Math.round(R*0.42),now/1000); }
+    else if(ZT.sun==='komorebi'){ c.restore(); drawKomorebi(c,ecx+R*0.55,ecy-R*0.35,R*0.5,now/1000); }
     else { c.globalAlpha=0.6; c.fillStyle='#b3122a'; c.shadowColor='#ff2a44'; c.shadowBlur=R*0.5; c.beginPath(); c.arc(ecx+R*0.55,ecy-R*0.35,R*0.62,0,7); c.fill(); c.restore(); }
     c.save(); c.globalAlpha=0.1; c.fillStyle=ZT.mark; c.font='bold '+(R*2.1)+'px '+DISPLAY; c.textAlign='center'; c.textBaseline='middle'; c.fillText('絶',ecx-R*0.55,ecy+R*0.15); c.restore();
     enso(c,ecx,ecy,R,rgba(ZT.deep,0.22),23);
@@ -1052,6 +1061,7 @@ function drawTitle(c,now){
   // 散る花びら（絶）
   if(Z){ for(let i=0;i<90;i++){ const q=ZPET[i], t=now/1000, x=((q.x+t*0.02*q.s+Math.sin(t*0.7+i)*0.01)%1)*VW, y=((q.y+t*0.035*q.s)%1)*VH, sz=VH*0.008*(1+q.s), rr=q.r+t*1.5*q.s;
     if(ZT.parts==='feather'){ if(i%2) continue; c.save(); c.globalAlpha=0.6+q.v*0.4; drawFeather(c,{x,y,s:sz*1.3,r:rr*0.4,w:t*0.8+i,d:q.k<0.7,c:'rgba(246,246,250,.95)'}); c.restore(); continue; }
+    if(ZT.parts==='leaf'){ if(i%3===2) continue; c.save(); c.globalAlpha=0.55+q.v*0.4; drawLeaf(c,{x,y,s:sz*1.15,r:rr*0.4,w:t*0.8+i,k:q.k}); c.restore(); continue; }
     c.save(); c.globalAlpha=0.55+q.v*0.4; c.fillStyle=q.k<0.3?'#1a0205':q.k<0.75?'#b3122a':'#e0566c'; c.translate(x,y); c.rotate(rr); c.scale(1,0.45+0.55*Math.abs(Math.sin(rr*1.7))); c.beginPath(); c.ellipse(0,0,sz,sz*0.55,0,0,7); c.fill(); c.restore(); } }
   // 散る一葉
   const lt=(now%9000)/9000, lx2=VW*(0.62-lt*0.25)+Math.sin(lt*9)*VW*0.02, ly2=VH*(-0.05+lt*1.1), L=VH*0.024;
@@ -1121,11 +1131,11 @@ function buildEclipseBG(night){
   return bgc;
 }
 function drawZetsuField(c,now,zf){
-  const FE=zf.t&&zf.t.parts==='feather', key=VW+'x'+VH+'@'+DPR+(FE?'e':''), mk=FE?buildEclipseBG:buildSakuraBG;
+  const FE=zf.t&&zf.t.parts==='feather', LE=zf.t&&zf.t.parts==='leaf', key=VW+'x'+VH+'@'+DPR+(FE?'e':LE?'l':''), mk=FE?buildEclipseBG:LE?buildForestBG:buildSakuraBG;
   if(!bgCache[key+'s']) bgCache[key+'s']=mk(false); if(!bgCache[key+'n']) bgCache[key+'n']=mk(true);
   c.save(); c.globalAlpha=zf.b; c.drawImage(bgCache[key+'s'],0,0,VW,VH);
   if(zf.f>0){ c.globalAlpha=zf.b*zf.f; c.drawImage(bgCache[key+'n'],0,0,VW,VH);
-    const pulse=0.5+0.5*Math.sin(now/520); const vg=c.createRadialGradient(VW/2,VH*0.5,Math.min(VW,VH)*0.32,VW/2,VH*0.5,Math.max(VW,VH)*0.75); vg.addColorStop(0,FE?'rgba(0,0,0,0)':'rgba(40,0,6,0)'); vg.addColorStop(1,(FE?'rgba(0,0,0,':'rgba(30,0,4,')+(0.5+0.15*pulse)+')'); c.fillStyle=vg; c.fillRect(0,0,VW,VH); }
+    const pulse=0.5+0.5*Math.sin(now/520); const vg=c.createRadialGradient(VW/2,VH*0.5,Math.min(VW,VH)*0.32,VW/2,VH*0.5,Math.max(VW,VH)*0.75); vg.addColorStop(0,FE?'rgba(0,0,0,0)':LE?'rgba(2,8,2,0)':'rgba(40,0,6,0)'); vg.addColorStop(1,(FE?'rgba(0,0,0,':LE?'rgba(2,8,2,':'rgba(30,0,4,')+(0.5+0.15*pulse)+')'); c.fillStyle=vg; c.fillRect(0,0,VW,VH); }
   c.restore();
 }
 // 散り続ける花びら（画面の座標。昼は薄紅、落花の夜は紅と黒が吹き荒れる）
@@ -1133,23 +1143,27 @@ const ZPET=[]; (function(){ const r=mulberry32(29); for(let i=0;i<320;i++) ZPET.
 function drawZetsuPetals(c,now,dt,zf){
   const f=zf.f, n=Math.floor((90+230*f)*zf.b), wind=0.02+f*0.16+Math.max(0,Math.sin(now/900))*f*0.12, fall=0.05+f*0.07;
   const PK=['#f8d3de','#f2b3c6','#e88aa7'], CR=['#a3182c','#7d0f20','#2a0306'], FE=zf.t&&zf.t.parts==='feather';
+  const LE=zf.t&&zf.t.parts==='leaf';
   for(let i=0;i<n;i++){ const q=ZPET[i]; if(FE&&i%(f>0.5?5:3)) continue;  // 八咫は烏の羽（数は少なめ、大きめ）
+    if(LE&&i%2) continue; // 市販の木刀は青葉
     if(dt>0){ q.x+=(wind+0.01*Math.sin(now/700+i))*q.s*dt; q.y+=(fall*q.s+0.008*Math.sin(now/500+i))*dt; q.r+=dt*2*q.s; }
     if(q.y>1.04){ q.y=-0.04; q.x=Math.random(); } if(q.x>1.04){ q.x=-0.04; q.y=Math.random(); }
     const x=q.x*VW, y=q.y*VH, sz=VH*0.008*(1+q.s)*(0.9+f*0.4);
     if(FE){ c.save(); c.globalAlpha=(0.6+q.v*0.4)*zf.b; drawFeather(c,{x,y,s:sz*(f>0.5?1.05:1.3),r:q.r*0.4,w:now/1200+i,d:f>0.5?q.k<0.5:q.k<0.75,c:'rgba(246,246,250,.95)'}); c.restore(); continue; }
+    if(LE){ c.save(); c.globalAlpha=(0.6+q.v*0.4)*zf.b; drawLeaf(c,{x,y,s:sz*1.15,r:q.r*0.4,w:now/1200+i,k:q.k,c:f>0.5?(q.k<0.6?'#0f1c0b':'#8fb86a'):null}); c.restore(); continue; }
     c.save(); c.globalAlpha=(0.55+q.v*0.45)*zf.b; c.fillStyle=f>0.5&&q.k<0.75?CR[i%3]:PK[i%3]; c.translate(x,y); c.rotate(q.r); c.scale(1,0.45+0.55*Math.abs(Math.sin(q.r*1.7)));
     c.beginPath(); c.ellipse(0,0,sz,sz*0.55,0,0,7); c.fill(); c.restore(); }
 }
 // 桜華の居合: 赤黒い軌跡から花びらが散る
 function zSlashPetals(c,i,te){
-  const k=katOf(i); if(!k.slash||!(k.slash.petals||k.slash.feathers)||te<0||te>1700) return; const FE=k.slash.feathers;
+  const k=katOf(i); if(!k.slash||!(k.slash.petals||k.slash.feathers||k.slash.leaves)||te<0||te>1700) return; const FE=k.slash.feathers, LE=k.slash.leaves;
   const y=GY-0.58*FH, r=mulberry32(91+i), t=te/1000;
   c.save();
   for(let j=0;j<70;j++){ const px=r()*VW, vx=(r()-0.5)*VW*0.12, vy=-(0.1+r()*0.5)*FH, rot=r()*6, s=FH*(0.018+r()*0.03), born=Math.abs(px-(MIR?VW-px:px))*0+r()*0.18;
     const tt=t-born; if(tt<0) continue; const a=Math.max(0,1-tt/1.5);
     const x=px+vx*tt, yy=y+(r()-0.5)*FH*0.12+vy*tt+FH*0.9*tt*tt;
     if(FE){ if(j%2) continue; c.globalAlpha=a; drawFeather(c,{x,y:yy,s:s*1.5,r:rot+tt*3,w:rot+tt*4,d:j%4!==0,c:'rgba(250,250,252,.95)'}); continue; }
+    if(LE){ c.globalAlpha=a; drawLeaf(c,{x,y:yy,s:s*1.2,r:rot+tt*3,w:rot+tt*4,k:(j*0.37)%1}); continue; }
     c.globalAlpha=a; c.fillStyle=j%4===0?'#1a0205':j%2?'#c4142e':'#ff8aa0'; c.save(); c.translate(x,yy); c.rotate(rot+tt*5); c.scale(1,0.5+0.5*Math.abs(Math.sin(rot+tt*6)));
     c.beginPath(); c.ellipse(0,0,s,s*0.55,0,0,7); c.fill(); c.restore(); }
   c.restore();
@@ -1171,12 +1185,13 @@ function drawMutualBurst(c,now){
   const e=Math.min(fxE(fx,now),fx.dur); if(e<ht) return; const t=clamp((e-ht)/900);
   const x=fx.kind==='iai'?sideX(fx.sL):VW/2, y=GY-0.58*FH, r=mulberry32(13);
   const FE=ZFS.b>0.5&&ZFS.t&&ZFS.t.parts==='feather'; // 八咫の戦場では赤でなく、白い円相と墨の飛沫
-  c.save(); c.fillStyle=FE?'rgba(6,6,8,'+(0.85*(1-t))+')':'rgba(150,28,20,'+(0.85*(1-t))+')';
+  const LE=ZFS.b>0.5&&ZFS.t&&ZFS.t.parts==='leaf';     // 市販の木刀の森では、深い緑の飛沫と若葉色の円相
+  c.save(); c.fillStyle=FE?'rgba(6,6,8,'+(0.85*(1-t))+')':LE?'rgba(14,30,10,'+(0.85*(1-t))+')':'rgba(150,28,20,'+(0.85*(1-t))+')';
   for(let i=0;i<26;i++){ const an=r()*Math.PI*2, d=FH*(0.2+r()*1.4)*ease(t), s=FH*(0.02+r()*0.07)*(1-t*0.5); c.beginPath(); c.ellipse(x+Math.cos(an)*d,y+Math.sin(an)*d*0.6,s*1.6,s,an,0,7); c.fill(); }
   c.restore();
   c.save(); c.globalAlpha=0.8*(1-t);
   if(FE){ const R=FH*(0.5+0.6*ease(t)), E=ensoGlow(), k=R/E.R; c.globalAlpha=Math.min(1,1.5*(1-t)); c.drawImage(E.c,x-E.h*k,y-E.h*k,E.h*2*k,E.h*2*k); } // 八咫: 光る白い円相は一度だけ描いた絵を広げる（筆の線ごとに影をぼかすとガクガクする）
-  else enso(c,x,y,FH*(0.5+0.6*ease(t)),'rgba(200,40,30,0.9)',31);
+  else enso(c,x,y,FH*(0.5+0.6*ease(t)),LE?'rgba(150,200,110,0.9)':'rgba(200,40,30,0.9)',31);
   c.restore();
 }
 function drawIssenFx(c,now){
@@ -1394,7 +1409,7 @@ function renderBox(){ const el=document.getElementById('g_box'); if(!el) return;
   const bo=document.getElementById('g_bo'); if(bo) bo.addEventListener('click',()=>openBoxForAll(b,bo));
   el.querySelectorAll('button[data-box]').forEach(btn=>btn.addEventListener('click',()=>{ if(gBusy()) return; const nb=BOXES.find(x=>x.id===btn.dataset.box); if(nb===GA.box) return; GA.box=nb; banStop(); refreshCoins(); }));
   // 看板と引くボタンを目玉の絶の色に
-  const zc=zcls(f).trim(); ['g_ban','g_pull'].forEach(id=>{ const e=document.getElementById(id); if(!e) return; e.classList.remove('z-ouka','z-yata'); if(zc) e.classList.add(zc); });
+  const zc=zcls(f).trim(); ['g_ban','g_pull'].forEach(id=>{ const e=document.getElementById(id); if(!e) return; e.classList.remove('z-ouka','z-yata','z-bokuto'); if(zc) e.classList.add(zc); });
   // 看板の文字
   document.getElementById('g_bk').textContent=b.mei+'　目玉';
   document.getElementById('g_bm').textContent=f?f.mei:'？';
@@ -1688,14 +1703,19 @@ const ZART={
   yata:{mei:'八咫',yomi:'やた',up:true,saya:'assets/katana_yata_saya.png?v=3',hd:'assets/katana_yata_hd.png?v=3',sayaHd:'assets/katana_yata_saya_hd.png?v=3',src:'assets/katana_yata.png?v=3',
     bg:['#3a3a40','#121215','#020203'],hot:[255,255,255],deep:[210,210,220],pale:[255,255,255],void:[2,2,3],band:'#060608',seal:['#0a0a0c','#f4f4f6'],mark:'#ffffff',
     tint:['rgba(255,255,255,.18)','rgba(255,255,255,.55)'],parts:'feather',sun:'eclipse',
-    tag:['#050506','#f6f6f8','#e8e8ee'],big:[250,250,255],tintc:'#ffffff',cls:'z-yata'}};
+    tag:['#050506','#f6f6f8','#e8e8ee'],big:[250,250,255],tintc:'#ffffff',cls:'z-yata'},
+  // 市販の木刀: 自然の緑。鞘はフィルムなので無い（nosaya: 鞘の絵を読まず、納めた姿・鞘の見本を出さない）。舞うものは青葉、空は木漏れ日
+  bokuto:{mei:'市販の木刀',yomi:'しはんのぼくとう',up:true,nosaya:true,hd:'assets/katana_bokuto_hd.png',src:'assets/katana_bokuto.png',
+    bg:['#3f5c33','#16261a','#040805'],hot:[168,214,128],deep:[96,150,74],pale:[236,246,220],void:[3,6,3],band:'#060b05',seal:['#2f5a2a','#e8f2dc'],mark:'#c4e2a8',
+    tint:['rgba(12,32,10,.35)','rgba(190,235,150,.35)'],parts:'leaf',sun:'komorebi',
+    tag:['#1c3016','#e8f2dc','#cfe4b8'],big:[196,228,160],tintc:'#6f9a4a',cls:'z-bokuto'}};
 // 絶の刀の鞘の絵（キャンバスと薄い色）。絵の向きは刀の絵にそろえる（up の絵は上下を返す）
 function sayaOf(k){ if(!k||k.tier!=='絶'||!ZART[k.id]) return null; const T=zArt(k.id); if(T.SC) return T.SC;
   if(!(T.S.complete&&T.S.naturalWidth)) return null;
   const cv=document.createElement('canvas'); cv.width=KIMG_W; cv.height=KIMG_H; const x=cv.getContext('2d'); if(T.up){ x.translate(0,KIMG_H); x.scale(1,-1); } x.drawImage(T.S,0,0,KIMG_W,KIMG_H);
   T.SC={c:cv,p:tintCanvas(cv,PALE)}; return T.SC; }
 function zTheme(k){ return ZART[k&&k.id]||ZART.ouka; }  // 絶の刀の色と舞うもの（ZART にない絶は桜華の色）
-function zArt(id){ const a=ZART[id]||ZART.ouka; if(!a.S){ a.S=new Image(); a.S.src=a.saya; a.B=new Image(); a.B.src=a.src; } return a; }
+function zArt(id){ const a=ZART[id]||ZART.ouka; if(!a.S){ a.S=new Image(); if(a.saya) a.S.src=a.saya; a.B=new Image(); a.B.src=a.src; } return a; } // nosaya の刀は鞘の絵を読まない（S は空のまま）
 function zArtHd(a){ if(!a.H){ a.H=new Image(); a.H.src=a.hd; } return a.H; }
 // 抜き身の絵: KATANA に入っていれば作り直した絵、まだなら元の絵
 // up の絵（八咫）は元の絵をそのまま使う（鞘・HDの絵と同じく刃が上で、反転しない）
@@ -1715,7 +1735,7 @@ function zTint(src,T){ // 赤黒く沈めた絵（一度だけ作る）。八咫
   ZTINT.set(key,c); return c;
 }
 function drawManga(x,W,H,rt,k,T,flip){
-  T=T||ZART.ouka; const SV=T.S&&T.S.complete&&T.S.naturalWidth?T.S:null, KB=zBlade(k,T); if(!KB) return;
+  T=T||ZART.ouka; const KB=zBlade(k,T), SV=T.nosaya?KB:(T.S&&T.S.complete&&T.S.naturalWidth?T.S:null); if(!KB) return; // 市販の木刀の鞘は透明なフィルム: 納めた姿も木刀そのもの
   if(rt>=ZPEND) return;
   const ee=v=>1-Math.pow(1-Math.max(0,Math.min(1,v)),4);
   const BANDS=[
@@ -1772,7 +1792,9 @@ function zetsuStage(k){
   if(ZST){ ZST.stop(); ZST=null; }
   c.hidden=!k; zw.hidden=!k; if(!k) return;
   if(zw.dataset.ouka==null) zw.dataset.ouka=zw.innerHTML;   // 業の一覧は今は桜華だけ。ほかの絶は戦場の変化だけ書く
-  zw.innerHTML=k.id==='ouka'?zw.dataset.ouka:'<h3>絶の業（新・一閃）</h3><p class="gnote">業はこれから明かされる。</p><p class="gnote">この刀を持つ者が立てば、竹林は枯れ木の野に変わり、空の日が欠ける。互いに後がなければ日は欠けきる。</p>';
+  const ZFIELD={yata:'この刀を持つ者が立てば、竹林は枯れ木の野に変わり、空の日が欠ける。互いに後がなければ日は欠けきる。',
+    bokuto:'この刀を持つ者が立てば、竹林は青葉の森に変わり、木漏れ日が差す。互いに後がなければ森は夜に沈み、葉だけが白く光る。'};
+  zw.innerHTML=k.id==='ouka'?zw.dataset.ouka:k.id==='bokuto'?'<h3>絶の業（新・一閃）</h3><p class="gnote">業は持たない。ただの木刀である。</p><p class="gnote">'+ZFIELD.bokuto+'</p>':'<h3>絶の業（新・一閃）</h3><p class="gnote">業はこれから明かされる。</p><p class="gnote">'+(ZFIELD[k.id]||ZFIELD.yata)+'</p>';
   ZST=zRun(c,k,{});
   c.onclick=()=>zetsuZoom(k); // 触ると大きく見る
 }
@@ -1780,11 +1802,11 @@ function zetsuStage(k){
    場面は 1040x420 で描き、canvas の幅に合わせる（縦が余れば闇と花びらが広がり、足りなければ上下を切る）
    看板では刀を右へ寄せて小さくし、左を題字のために空ける。大きな「絶」と落款は描かない */
 function zRun(c,k,o){ o=Object.assign({flip:true},o||{});
-  const T=zArt(o.art||k.id), ZHD=zArtHd(T), ZSAYA=T.S, FE=T.parts==='feather';
+  const T=zArt(o.art||k.id), ZHD=zArtHd(T), ZSAYA=T.S, FE=T.parts==='feather', LE=T.parts==='leaf', NS=!!T.nosaya;
   if(T.up) o.flip=false; // 八咫の絵は元から刃が上
   const W=1040, H=420, x=c.getContext('2d');
-  const P=[]; for(let i=0;i<(FE?120:190);i++) P.push({x:Math.random()*W,y:Math.random()*H,v:(FE?14:20)+Math.random()*(FE?36:50),s:FE?7+Math.random()*9:3+Math.random()*8,r:Math.random()*6,w:Math.random()*6,d:Math.random()<(FE?.72:.3),
-    c:FE?'rgba(250,250,252,.92)':'rgba('+(170+Math.random()*60|0)+','+(14+Math.random()*40|0)+','+(36+Math.random()*30|0)+',.88)'});
+  const P=[]; for(let i=0;i<(FE?120:LE?140:190);i++) P.push({k:Math.random(),x:Math.random()*W,y:Math.random()*H,v:(FE?14:20)+Math.random()*(FE?36:50),s:FE?7+Math.random()*9:3+Math.random()*8,r:Math.random()*6,w:Math.random()*6,d:Math.random()<(FE?.72:.3),
+    c:LE?null:FE?'rgba(250,250,252,.92)':'rgba('+(170+Math.random()*60|0)+','+(14+Math.random()*40|0)+','+(36+Math.random()*30|0)+',.88)'});
   const t0=performance.now(); let last=t0;
   const ZS={raf:0,burst:0,dead:false,stop(){ ZS.dead=true; cancelAnimationFrame(ZS.raf); }};
   const frame=now=>{
@@ -1795,7 +1817,7 @@ function zRun(c,k,o){ o=Object.assign({flip:true},o||{});
     const g=x.createRadialGradient(W*.5,H*.55,20,W*.5,H*.55,W*.65); g.addColorStop(0,T.bg[0]); g.addColorStop(.55,T.bg[1]); g.addColorStop(1,T.bg[2]);
     x.fillStyle=g; x.fillRect(0,vy0,W,vy1-vy0);
     // 朱の月
-    if(T.sun==='eclipse') drawEclipse(x,W*.7,H*.42,92,rt); else { x.save(); x.globalAlpha=.55; x.fillStyle='#b3122a'; x.shadowColor='#ff2a44'; x.shadowBlur=40; x.beginPath(); x.arc(W*.78,H*.3,64,0,7); x.fill(); x.restore(); }
+    if(T.sun==='eclipse') drawEclipse(x,W*.7,H*.42,92,rt); else if(T.sun==='komorebi') drawKomorebi(x,W*.72,H*.34,84,rt); else { x.save(); x.globalAlpha=.55; x.fillStyle='#b3122a'; x.shadowColor='#ff2a44'; x.shadowBlur=40; x.beginPath(); x.arc(W*.78,H*.3,64,0,7); x.fill(); x.restore(); }
     // 大きな「絶」
     if(!o.ban){ x.save(); x.globalAlpha=.12; x.fillStyle=T.mark; x.font='bold 300px serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('絶',W*.28,H*.52); x.restore(); }
     // 抜刀: 鞘に納まった桜華が現れ → 鯉口を切り → 刃が鞘から滑り出て → 鞘が消え、抜き身が中央に据わる
@@ -1806,7 +1828,17 @@ function zRun(c,k,o){ o=Object.assign({flip:true},o||{});
     const settle=eo((t-Cd-0.15)/(D-Cd)), bob=t>D?Math.sin((t-D)*1.3)*4:0;
     const bx=kx0-pull+(cxF-(kx0-bladeI))*settle; // 刀（柄の左端）の位置
     const KB=zBlade(k,T);
-    if(KB&&ZSAYA.complete&&ZSAYA.naturalWidth){
+    if(KB&&NS){ // 鞘の無い刀（市販の木刀）: 闇から木刀がそのまま現れ、少し滑って据わる
+      const ap=eo(t/(A+0.6)), sl=eo((t-0.2)/(D-0.2)), bxN=cxF+70*(1-sl);
+      x.save(); x.translate(W/2,ky+bob); x.rotate(-0.07); if(o.flip) x.scale(1,-1); x.translate(-W/2,-kh/2);
+      x.globalAlpha=ap; x.shadowColor=rgba(T.hot,.6); x.shadowBlur=22;
+      const useHd=t>=Cd&&ZHD.complete&&ZHD.naturalWidth, BI=useHd?ZHD:KB, bh=useHd?kw*ZHD.naturalHeight/ZHD.naturalWidth:kh, by=(kh-bh)/2;
+      x.drawImage(BI,bxN,by,kw,bh);
+      if(t>D) zGleam(x,BI,bxN,by,kw,bh,0.3+((t-D)*.4%1)*0.72,T,sc0);
+      x.restore();
+      if(!ZS.burst&&t>B){ ZS.burst=1; for(const p of P){ p.x=W*.15+Math.random()*W*.7; p.y=ky+(Math.random()-.5)*60; p.v=-120+Math.random()*80; p.kx=(Math.random()-.5)*600; } }
+    }
+    else if(KB&&ZSAYA.complete&&ZSAYA.naturalWidth){
       x.save(); x.translate(W/2,ky+bob); x.rotate(-0.1*(t<Cd?1:1-settle)-0.07*settle); if(o.flip) x.scale(1,-1); x.translate(-W/2,-kh/2);
       if(t<B){ // 鞘に納まった姿
         x.globalAlpha=eo(t/A); x.shadowColor=rgba(T.hot,.7); x.shadowBlur=18+10*Math.sin(t*8); x.drawImage(ZSAYA,kx0,0,kw,kh);
@@ -1830,7 +1862,7 @@ function zRun(c,k,o){ o=Object.assign({flip:true},o||{});
     }
     // 花びら
     for(const p of P){ if(p.kx){ p.x+=p.kx*dt; p.kx*=0.96; if(Math.abs(p.kx)<5) p.kx=0; } if(p.v<20) p.v+=160*dt; p.y+=p.v*dt; p.x+=Math.sin(t*1.5+p.w)*30*dt-12*dt; p.r+=dt*2; if(p.y>vy1+10){p.y=vy0-10;p.x=Math.random()*W*1.1;} if(p.x<-10)p.x=W+10;
-      if(FE) drawFeather(x,p); else { x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.scale(1,Math.cos(p.r*1.3)); x.fillStyle=p.d?'rgba(30,4,8,.9)':p.c; x.beginPath(); x.ellipse(0,0,p.s,p.s*.6,0,0,7); x.fill(); x.restore(); } }
+      if(FE) drawFeather(x,p); else if(LE) drawLeaf(x,p); else { x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.scale(1,Math.cos(p.r*1.3)); x.fillStyle=p.d?'rgba(30,4,8,.9)':p.c; x.beginPath(); x.ellipse(0,0,p.s,p.s*.6,0,0,7); x.fill(); x.restore(); } }
     // 落款
     if(!o.ban){ x.save(); x.fillStyle=T.seal[0]; x.fillRect(W-82,H-92,58,58); if(FE){ x.strokeStyle='rgba(255,255,255,.8)'; x.lineWidth=2; x.strokeRect(W-82,H-92,58,58); } x.fillStyle=T.seal[1]; x.font='bold 40px serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('絶',W-53,H-62); x.restore(); }
     drawManga(x,W,H,rt,k,T,o.flip);
@@ -1914,6 +1946,50 @@ function drawFeather(x,p){
   x.lineWidth=0.5; x.beginPath(); for(let i=1;i<6;i++){ const u=-L/2+L*i/6.5; x.moveTo(u,-Wd*0.08); x.lineTo(u+L*0.1,-Wd*0.7); } x.stroke();
   x.restore();
 }
+/* 青葉（市販の木刀）: 葉脈が一本の細い葉。k で色を選ぶ（若葉〜深い緑、ときどき墨のような濃い葉） */
+const LEAFC=['#7fa556','#557f3c','#a9c77e','#35582b','#1c3016'];
+function drawLeaf(x,p){
+  const L=p.s*2.5, Wd=p.s*0.85; x.save(); x.translate(p.x,p.y); x.rotate(p.r*0.5+Math.sin(p.w+p.r)*0.7); x.scale(1,0.3+0.7*Math.abs(Math.cos(p.r*1.1)));
+  x.fillStyle=p.c||LEAFC[Math.floor((p.k||0)*5)%5]; x.beginPath(); x.moveTo(-L/2,0); x.quadraticCurveTo(-L*0.05,-Wd,L/2,0); x.quadraticCurveTo(-L*0.05,Wd*0.9,-L/2,0); x.fill();
+  x.strokeStyle='rgba(14,26,10,.4)'; x.lineWidth=Math.max(0.5,p.s*0.07); x.beginPath(); x.moveTo(-L/2-L*0.12,Wd*0.04); x.lineTo(L*0.44,0); x.stroke();
+  x.restore();
+}
+/* 木漏れ日: 白い日を葉が透かした柔らかい光と、斜めに差す数本の筋（ゆっくり揺れる） */
+function drawKomorebi(x,cx,cy,r,t){
+  x.save(); x.globalCompositeOperation='lighter';
+  const g=x.createRadialGradient(cx,cy,0,cx,cy,r*2.8); g.addColorStop(0,'rgba(240,248,214,.5)'); g.addColorStop(.3,'rgba(186,218,146,.2)'); g.addColorStop(1,'rgba(110,160,80,0)');
+  x.fillStyle=g; x.fillRect(cx-r*2.8,cy-r*2.8,r*5.6,r*5.6);
+  for(let i=0;i<6;i++){ const a=1.9+i*0.085+Math.sin(t*0.25+i)*0.012, w=r*(0.07+0.05*((i*7)%3)), L=r*10, al=Math.max(0.015,0.05+0.03*Math.sin(t*0.55+i*1.7));
+    x.save(); x.translate(cx,cy); x.rotate(a); x.fillStyle='rgba(226,240,190,'+al+')'; x.beginPath(); x.moveTo(0,-w*0.25); x.lineTo(L,-w); x.lineTo(L,w); x.lineTo(0,w*0.25); x.closePath(); x.fill(); x.restore(); }
+  x.restore();
+  x.save(); x.fillStyle='rgba(246,250,232,.92)'; x.beginPath(); x.arc(cx,cy,r*0.4,0,7); x.fill(); x.restore();
+}
+/* 市販の木刀の戦場: 竹林が青葉の森に。昼は霧の緑と木漏れ日、互いに後なしでは森が夜に沈み、白い月と蛍のような光 */
+function buildForestBG(night){
+  const bgc=document.createElement('canvas'); bgc.width=Math.round(VW*DPR); bgc.height=Math.round(VH*DPR);
+  const b=bgc.getContext('2d'); b.setTransform(DPR,0,0,DPR,0,0); const rnd=mulberry32(night?93:92);
+  let g=b.createLinearGradient(0,0,0,GY);
+  if(night){ g.addColorStop(0,'#010301'); g.addColorStop(0.55,'#08140a'); g.addColorStop(1,'#173019'); } else { g.addColorStop(0,'#e4ecd4'); g.addColorStop(0.55,'#b9cc9c'); g.addColorStop(1,'#7f9c63'); }
+  b.fillStyle=g; b.fillRect(0,0,VW,GY+2);
+  const mx=VW*0.7, my=VH*0.2, R=Math.min(VW,VH)*(night?0.09:0.12);
+  if(night){ const mg=b.createRadialGradient(mx,my,R*0.8,mx,my,R*3); mg.addColorStop(0,'rgba(220,240,200,.22)'); mg.addColorStop(1,'rgba(220,240,200,0)'); b.fillStyle=mg; b.fillRect(0,0,VW,GY);
+    b.fillStyle='#e9f0dc'; b.beginPath(); b.arc(mx,my,R,0,7); b.fill(); }
+  else drawKomorebi(b,mx,my,R,0);
+  // 奥の木立（薄く）と、手前の幹と葉の茂み
+  for(const far of [true,false]){
+    const n=Math.max(far?7:5,Math.round(VW/(FH*(far?0.8:1.25)))), trunk=night?(far?'#0b170c':'#020502'):(far?'rgba(70,96,56,.55)':'#2c3a22');
+    const leaf=night?(far?['#0c1a0d']:['#04090a','#0a160b','#102414']):(far?['rgba(96,130,74,.5)']:['#3c5a2c','#4e7238','#5f8644','#2f4a24']);
+    for(let i=0;i<n;i++){ let x=(i+0.5)*VW/n+(rnd()-0.5)*VW/n*0.6; if(!far&&(Math.abs(x-VW*0.2)<VW*0.05||Math.abs(x-VW*0.8)<VW*0.05)) x+=VW*0.06*(rnd()<0.5?-1:1);
+      const h=FH*(far?2.4:2.1+rnd()*0.3), w=FH*(far?0.5:0.75+rnd()*0.2), tw=FH*(far?0.035:0.06);
+      b.strokeStyle=trunk; b.lineCap='round'; b.lineWidth=tw; b.beginPath(); b.moveTo(x,GY+2); b.lineTo(x+(rnd()-0.5)*FH*0.05,GY-h*0.95); b.stroke();
+      if(!far){ b.lineWidth=FH*0.02; b.beginPath(); b.moveTo(x,GY-h*0.55); b.lineTo(x-w*0.45,GY-h*0.72); b.moveTo(x,GY-h*0.62); b.lineTo(x+w*0.5,GY-h*0.8); b.stroke(); }
+      const nb=far?5:7; for(let j=0;j<nb;j++){ b.fillStyle=leaf[j%leaf.length]; b.beginPath(); b.ellipse(x+(rnd()-0.5)*w*1.3,GY-h*(0.62+rnd()*0.38),w*(0.22+rnd()*0.2),w*(0.14+rnd()*0.12),(rnd()-0.5)*0.6,0,7); b.fill(); } } }
+  if(!night){ b.save(); b.globalCompositeOperation='lighter'; for(let i=0;i<4;i++){ const x0=VW*(0.45+i*0.12); b.fillStyle='rgba(236,246,210,.07)'; b.beginPath(); b.moveTo(x0,0); b.lineTo(x0+VW*0.03,0); b.lineTo(x0-VW*0.12,GY); b.lineTo(x0-VW*0.2,GY); b.closePath(); b.fill(); } b.restore(); }
+  else { for(let i=0;i<40;i++){ const x=rnd()*VW, y=GY*(0.35+rnd()*0.62), r=FH*(0.006+rnd()*0.01); const fg=b.createRadialGradient(x,y,0,x,y,r*5); fg.addColorStop(0,'rgba(210,240,170,.75)'); fg.addColorStop(1,'rgba(210,240,170,0)'); b.fillStyle=fg; b.fillRect(x-r*5,y-r*5,r*10,r*10); } }
+  const gr=b.createLinearGradient(0,GY,0,VH); if(night){ gr.addColorStop(0,'#08130a'); gr.addColorStop(1,'#010301'); } else { gr.addColorStop(0,'#4d6436'); gr.addColorStop(1,'#26341c'); }
+  b.fillStyle=gr; b.fillRect(0,GY,VW,VH-GY); b.fillStyle=night?'rgba(190,230,160,.3)':'rgba(236,246,214,.35)'; b.fillRect(0,GY,VW,2);
+  return bgc;
+}
 /* 桜華を大きく見る: 指二本で拡大、なぞって動かす、二度触ると寄る/戻る */
 function zetsuZoom(k,again){
   let v=document.getElementById('zzoom');
@@ -1921,12 +1997,13 @@ function zetsuZoom(k,again){
     v.innerHTML='<div class="zzst"><img alt="" draggable="false"></div><div class="zzbar"><button type="button" data-z="blade" class="on">抜き身</button><button type="button" data-z="saya">鞘</button><button type="button" data-z="again">抜刀をもう一度</button><button type="button" data-z="close">閉じる</button></div><p class="zzhint">指二本で拡大・なぞって動かす・二度触ると寄る</p>';
     document.body.appendChild(v); }
   const st=v.querySelector('.zzst'), im=v.querySelector('img');
-  v.classList.remove('z-ouka','z-yata'); if(zcls(k)) v.classList.add(zcls(k).trim());
+  v.classList.remove('z-ouka','z-yata','z-bokuto'); if(zcls(k)) v.classList.add(zcls(k).trim());
   const S={z:1,x:0,y:0}, pts=new Map(); let pinch=null, lastTap=0; const UP=!!(ZART[k.id]&&ZART[k.id].up);
   const apply=()=>{ const r=st.getBoundingClientRect(), bw=im.offsetWidth*S.z, bh=im.offsetHeight*S.z, mx=Math.max(0,(bw-r.width)/2), my=Math.max(0,(bh-r.height)/2);
     S.x=Math.max(-mx,Math.min(mx,S.x)); S.y=Math.max(-my,Math.min(my,S.y)); im.style.transform='translate('+S.x+'px,'+S.y+'px) scale('+S.z+','+(UP?S.z:-S.z)+')'; };
   const zoomAt=(nz,cx,cy)=>{ const r=st.getBoundingClientRect(); nz=Math.max(1,Math.min(8,nz)); const ox=cx-r.left-r.width/2, oy=cy-r.top-r.height/2;
     S.x=ox-(ox-S.x)*nz/S.z; S.y=oy-(oy-S.y)*nz/S.z; S.z=nz; apply(); };
+  const sb=v.querySelector('[data-z="saya"]'); if(sb) sb.hidden=!!(ZART[k.id]&&ZART[k.id].nosaya); // 市販の木刀は鞘（フィルム）を見せない
   const ZA=zArt(k.id), show=w=>{ im.src=w==='saya'?ZA.sayaHd:ZA.hd; S.z=1; S.x=S.y=0; apply(); v.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('on',b.dataset.z===w)); };
   v.onclick=e=>{ const b=e.target.closest('[data-z]'); if(!b) return; const z=b.dataset.z;
     if(z==='close'){ v.hidden=true; } else if(z==='again'){ v.hidden=true; (again||zetsuStage)(k); } else show(z); };

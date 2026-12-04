@@ -27,6 +27,7 @@ const C = {
   buf: 6,             // 先行入力を覚えておくF
   techWin: 10,        // 受け身の受付
   downF: 24, downMax: 60,
+  wakeInv: 8,         // 起き上がった後もこのFだけ無敵（起きてすぐ出した技が重ねに潰されないように。2026-12-04）
   jsq: 3, landF: 3,
 };
 
@@ -53,7 +54,7 @@ const MV = {
   dtilt: { n:'下斬り', k:'g', s:6, a:3, r:14, dmg:400, gd:700, hit:3, blk:-4, kb:[260,0], box:[6,0,92,34], arc:[-25,-5], crouch:1 },
   grab:  { n:'組み打ち', k:'g', s:7, a:2, r:30, dmg:400, gd:3500, hs:30, kb:[750,760], kd:1, box:[8,20,58,92], grab:1, arc:[-10,-10] },
   iai:   { n:'居合', k:'g', s:10, a:4, r:40, dmg:2000, gd:2000, hs:30, blk:-30, kb:[900,600], box:[0,30,132,82], iai:1, arc:[-45,15], lunge:[2,10,3400], ext:30 },
-  gatk:  { n:'起き上がり斬り', k:'g', s:18, a:4, r:8, dmg:500, gd:800, hs:24, blk:-4, kb:[650,300], box:[-72,0,144,60], arc:[-170,170], inv:[1,12] },
+  gatk:  { n:'起き上がり斬り', k:'g', s:18, a:4, r:8, dmg:500, gd:800, hs:24, blk:-4, kb:[650,300], box:[-72,0,144,60], arc:[-170,170], inv:[1,21] },
   nair:  { n:'空中斬', k:'a', s:5, a:6, r:14, land:8, dmg:400, gd:600, hs:18, kb:[320,320], box:[-44,26,104,84], arc:[-150,150] },
   fair:  { n:'前空斬', k:'a', s:8, a:4, r:18, land:12, dmg:600, gd:900, hs:22, kb:[720,360], box:[8,28,98,72], arc:[120,-60] },
   bair:  { n:'後空斬', k:'a', s:5, a:3, r:16, land:11, dmg:900, gd:1100, hs:24, kb:[860,430], box:[-118,22,114,88], arc:[200,280], ext:20 },
@@ -142,7 +143,7 @@ const NOIN = { L:0, R:0, U:0, D:0, A:0, J:0, G:0 };
 function newPlayer(i){
   return { i, x: (i ? 1000 : 600) * FP, y: 0, vx: 0, vy: 0, face: i ? -1 : 1, ground: true, plat: -1,
     st: 'idle', f: 0, mv: null, mvf: 0, hitDone: false, chainReq: false, chargeF: 0, power: 0,
-    jumps: 1, adUsed: false, ff: false, dropF: 0,
+    jumps: 1, adUsed: false, ff: false, dropF: 0, wInv: 0,
     hp: HP_MAX, gd: GD_MAX, gdRe: false, gdDelay: 0, gdAcc: 0, stun: 0, hs: 0, kd: false, nokd: false, dfall: false, pjCut: false, haneUsed: false, haneN: 0, hane2: false, hdx: 0, hdy: 0, hq: null, ecl: 0, fuku: 0, ebuf: 0, chg: 0, sjOK: false, sjHit: false, hold: 0, keep: false,
     pi: NOIN, inp: NOIN, buf: { A: 0, J: 0, G: 0 }, hEdge: 0, holdA: 0, lastG: 99, downT: 0,
     combo: 0, comboDmg: 0, comboFirst: null, lastMv: null, sameCnt: 0,
@@ -171,7 +172,7 @@ Sim.prototype.resetRound = function(){
 function readInput(p, inp){
   const pi = p.inp; p.pi = pi; p.inp = inp;
   const m = p.st === 'atk' ? MV[p.mv] : null;
-  p.bHold = (m && p.mvf >= m.s) || p.st === 'land';
+  p.bHold = (m && p.mvf >= m.s) || p.st === 'land' || p.st === 'down' || p.st === 'getup'; // ダウン・起き上がり中に押した斬・技・跳も覚えておき、起きた瞬間に出す
   p.bBlock = !!(m && p.mvf < m.s);
   for (const k of ['A', 'J', 'G']) {
     const ok = k === 'G' || !p.bBlock, keep = k !== 'G' && p.bHold;
@@ -222,6 +223,7 @@ function invuln(p){
   if (p.st === 'adodge') { const d = DG[p.ak]; return p.f >= d.i0 && p.f <= d.i1; }
   if (p.st === 'tech') return p.f <= 14;
   if (p.st === 'getup') return true; // 起き上がりは終わるまで無敵（終わった1F目に重ねられても守れるように）
+  if (p.wInv > 0) return true;       // 起きた後の少しの間も無敵
   if (p.st === 'atk' && MV[p.mv].inv) { const v = MV[p.mv].inv; return p.mvf >= v[0] && p.mvf <= v[1]; }
   return false;
 }
@@ -365,8 +367,8 @@ Sim.prototype.think = function(p, o){
     case 'down':
       if (p.f <= 0) {
         if (p.buf.A) { p.st = 'atk'; this.startMove(p, 'gatk'); return; }
-        if (h) { p.st = 'getup'; p.gk = 'roll'; p.f = 0; p.rollDir = h; return; }
-        if (p.buf.J || p.buf.G || i.U || p.downT >= C.downMax) { p.st = 'getup'; p.gk = 'stand'; p.f = 0; return; }
+        if (h) { p.st = 'getup'; p.gk = 'roll'; p.f = 0; p.rollDir = h; p.buf.J = 0; p.buf.G = 0; return; }
+        if (p.buf.J || p.buf.G || i.U || p.downT >= C.downMax) { p.st = 'getup'; p.gk = 'stand'; p.f = 0; p.buf.J = 0; p.buf.G = 0; return; } // 起きるのに使った跳・守は消す（起きた後に跳ばない）
       }
       return;
   }
@@ -378,6 +380,7 @@ Sim.prototype.update = function(p, o){
   if (p.wallF > 0 && !WALLKEEP[p.st]) p.wallF--; // 背水: 壁に叩きつけられた後、吹っ飛び・ダウン・起き上がりの間は減らさず、動けるようになってから1秒
   if (p.ground && p.haneUsed && p.mv !== 'hane') p.haneUsed = false; // 地面にいれば羽跳はまた使える（地上で横へ跳んだときも）
   if (p.dropF > 0) p.dropF--;
+  if (p.wInv > 0) p.wInv--;
   switch (p.st) {
     case 'guard':
       if (p.slideF < C.slideF) { p.slideF++; p.vx = Math.trunc(p.slideV * (5 - Math.floor(p.slideF * 5 / C.slideF)) / 5); break; } // 0.1秒ごとに2割ずつ落ち、0.5秒で止まる
@@ -406,7 +409,7 @@ Sim.prototype.update = function(p, o){
     case 'getup':
       p.f++;
       if (p.gk === 'roll') p.vx = (p.f >= 4 && p.f <= 22) ? p.rollDir * 520 : 0;
-      if (p.f >= (p.gk === 'roll' ? 32 : 30)) { if (p.inp.G && o.st !== 'stun') { p.st = 'guard'; p.f = 0; p.slideF = C.slideF; } else p.st = 'idle'; } // 守を押していれば、起きた瞬間からガード
+      if (p.f >= (p.gk === 'roll' ? 32 : 30)) { p.wInv = C.wakeInv; if (p.inp.G && o.st !== 'stun') { p.st = 'guard'; p.f = 0; p.slideF = C.slideF; } else p.st = 'idle'; } // 守を押していれば、起きた瞬間からガード
       break;
     case 'down':
       p.vx = toward(p.vx, 0, PH.gFric * 2); p.downT++; if (p.f > 0) p.f--; break;
@@ -897,7 +900,7 @@ Sim.prototype.hash = function(){
   let h = 2166136261 >>> 0;
   const mix = v => { h ^= (v | 0); h = Math.imul(h, 16777619) >>> 0; };
   mix(this.frame); mix(this.hitstop); mix(this.lock ? this.lock.f : 0); for (const q of this.pj) { mix(q.x); mix(q.y); mix(q.life); }
-  for (const p of this.p) { if (p.tree) { mix(p.tree.x); mix(p.tree.hp); mix(p.tree.stage); mix(p.tree.n); mix(p.tree.big); } mix(p.x); mix(p.y); mix(p.vx); mix(p.vy); mix(p.hp); mix(p.gd); mix(p.gdAcc); mix(p.stun); mix(p.mvf); mix(p.f); mix(p.hs); mix(p.fuku); mix(p.ebuf); mix(p.gdRe ? 1 : 0); mix(p.st.length * 31 + p.st.charCodeAt(0)); }
+  for (const p of this.p) { if (p.tree) { mix(p.tree.x); mix(p.tree.hp); mix(p.tree.stage); mix(p.tree.n); mix(p.tree.big); } mix(p.x); mix(p.y); mix(p.vx); mix(p.vy); mix(p.hp); mix(p.gd); mix(p.gdAcc); mix(p.stun); mix(p.mvf); mix(p.f); mix(p.hs); mix(p.fuku); mix(p.ebuf); mix(p.gdRe ? 1 : 0); mix(p.wInv); mix(p.st.length * 31 + p.st.charCodeAt(0)); }
   return h;
 };
 

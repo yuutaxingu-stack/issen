@@ -136,12 +136,12 @@ insert into public.title_catalog (id, name, note, ord, katana) values
 on conflict (id) do update set name = excluded.name, note = excluded.note, ord = excluded.ord, katana = excluded.katana;
 
 insert into public.event_items (event, id, kind, arg, amount, price, lim, ready, name, note, ord) values
-  ('yata', 'katana',     'katana',  null,          1, 800, 1,    false, '限定の一振り',  'イベントだけの階級の刀（準備中）', 1),
-  ('yata', 'c_jingasa',  'costume', 'jingasa',     1,  50, 1,    true,  '烏の陣笠',     '並の装束', 10),
-  ('yata', 'c_tengu',    'costume', 'k_tengu',     1, 100, 1,    true,  '烏天狗',       '上の装束', 11),
-  ('yata', 'c_yamabushi','costume', 'yamabushi',   1, 200, 1,    true,  '黒羽の山伏',   '極の装束', 12),
-  ('yata', 'c_yogarasu', 'costume', 'yogarasu',    1, 400, 1,    true,  '夜烏',         '幻の装束', 13),
-  ('yata', 'c_yata',     'costume', 'yata_kan',    1, 800, 1,    true,  '日輪の冠',     '絶の装束', 14),
+  ('yata', 'katana',     'katana',  'bokuto',      1, 800, 1,    true,  '市販の木刀',    '絶の一振り。鞘はない', 1),
+  ('yata', 'c_jingasa',  'costume', 'jingasa',     1,  50, 1,    true,  '藍の野良着',     '並の装束', 10),
+  ('yata', 'c_tengu',    'costume', 'k_tengu',     1, 100, 1,    true,  '鈍色の袴',       '上の装束', 11),
+  ('yata', 'c_yamabushi','costume', 'yamabushi',   1, 200, 1,    true,  '柿渋の道中着',   '極の装束', 12),
+  ('yata', 'c_yogarasu', 'costume', 'yogarasu',    1, 400, 1,    true,  '深緑の十徳',         '幻の装束', 13),
+  ('yata', 'c_yata',     'costume', 'yata_kan',    1, 800, 1,    true,  '鉄紺の着流し',     '絶の装束', 14),
   ('yata', 't_kourin',   'title',   'ev_kourin',   1, 100, 1,    true,  '二つ名「八咫降臨」', '', 20),
   ('yata', 't_karasu',   'title',   'ev_karasu',   1, 200, 1,    true,  '二つ名「烏を討つ者」', '', 21),
   ('yata', 't_nisshoku', 'title',   'ev_nisshoku', 1, 300, 1,    true,  '二つ名「日蝕」', '', 22),

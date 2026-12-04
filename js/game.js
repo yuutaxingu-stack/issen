@@ -737,12 +737,12 @@ function drawBody(c,x,gy,h,face,J,o){
   const s1=[s2[0]-dx*0.56,s2[1]-dy*0.56];
   const KD=o.kat&&o.kat.canvas?o.kat:null; const kimg=KD?(o.mono?KD.pale:KD.canvas):(o.mono?KIMG_PALE:(KIMG.complete&&KIMG.naturalWidth?KIMG:null));
   const KL=0.78*h, KT=KL*KIMG_H/KIMG_W*0.9, kk=KL/KIMG_W;
-  const SY=sayaOf(o.kat), simg=SY?(o.mono?SY.p:SY.c):null;   // 絶の刀は、その刀の鞘の絵を腰に差す
+  const SY=sayaOf(o.kat), simg=SY?(o.mono?SY.p:SY.c):null, fimg=SY&&SY.f?(o.mono?SY.fp:SY.f):null;   // 絶の刀は、その刀の鞘の絵を腰に差す（市販の木刀はフィルム越しに木刀が見える）
   const sayaAt=(m,full)=>{ const q=M(m); c.save(); c.translate(q[0],q[1]); c.rotate(Math.atan2(-dy,-dx*face)); c.scale(1,face);
-    if(full) c.drawImage(simg,-KIMG_TSUBA*kk,-KT/2,KL,KT); else { const sx=KIMG_TSUBA+14; c.drawImage(simg,sx,0,KIMG_W-sx,KIMG_H,14*kk,-KT/2,(KIMG_W-sx)*kk,KT); } c.restore(); };
-  if(!simg&&!(o.kat&&o.kat.nosaya)) poly([s1,s2],o.mono||'#1d1512',lw*1.1); // 市販の木刀の鞘はフィルムなので見せない
-  if(!J.blade&&o.kat&&o.kat.nosaya&&kimg){
-    // 市販の木刀: 鞘は透明なフィルムなので、納めた木刀がそのまま透けて見える。溜めでは木刀ごと前へ滑る
+    if(full) c.drawImage(simg,-KIMG_TSUBA*kk,-KT/2,KL,KT); else { const sx=KIMG_TSUBA+14, si=fimg||simg; c.drawImage(si,sx,0,KIMG_W-sx,KIMG_H,14*kk,-KT/2,(KIMG_W-sx)*kk,KT); } c.restore(); };
+  if(!simg&&!(o.kat&&o.kat.nosaya)) poly([s1,s2],o.mono||'#1d1512',lw*1.1); // 市販の木刀は鞘の絵が読めるまで線を引かない
+  if(!J.blade&&!simg&&o.kat&&o.kat.nosaya&&kimg){
+    // 市販の木刀（鞘の絵を読み込む前）: 納めた木刀をそのまま描く
     const g=(o.glint||0)*0.1, q=M([s2[0]+dx*g,s2[1]+dy*g]); c.save(); c.translate(q[0],q[1]); c.rotate(Math.atan2(-dy,-dx*face)); c.scale(1,face);
     c.drawImage(kimg,-KIMG_TSUBA*kk,-KT/2,KL,KT); c.restore();
   } else if(!J.blade){
@@ -1724,18 +1724,20 @@ const ZART={
     bg:['#3a3a40','#121215','#020203'],hot:[255,255,255],deep:[210,210,220],pale:[255,255,255],void:[2,2,3],band:'#060608',seal:['#0a0a0c','#f4f4f6'],mark:'#ffffff',
     tint:['rgba(255,255,255,.18)','rgba(255,255,255,.55)'],parts:'feather',sun:'eclipse',
     tag:['#050506','#f6f6f8','#e8e8ee'],big:[250,250,255],tintc:'#ffffff',cls:'z-yata'},
-  // 市販の木刀: 自然の緑。鞘はフィルムなので無い（nosaya: 鞘の絵を読まず、納めた姿・鞘の見本を出さない）。舞うものは青葉、空は木漏れ日
-  bokuto:{mei:'市販の木刀',yomi:'しはんのぼくとう',up:true,nosaya:true,hd:'assets/katana_bokuto_hd.png',src:'assets/katana_bokuto.png',
+  // 市販の木刀: 自然の緑。鞘は透明なフィルム（ユーザーの絵）: saya=納めた姿（フィルム越しに木刀が見える）、film=フィルムだけ（抜いた後・鯉口から先）。舞うものは青葉、空は木漏れ日
+  bokuto:{mei:'市販の木刀',yomi:'しはんのぼくとう',up:true,saya:'assets/katana_bokuto_saya.png',sayaHd:'assets/katana_bokuto_saya_hd.png',film:'assets/katana_bokuto_film.png',hd:'assets/katana_bokuto_hd.png',src:'assets/katana_bokuto.png',
     bg:['#3f5c33','#16261a','#040805'],hot:[168,214,128],deep:[96,150,74],pale:[236,246,220],void:[3,6,3],band:'#060b05',seal:['#2f5a2a','#e8f2dc'],mark:'#c4e2a8',
     tint:['rgba(12,32,10,.35)','rgba(190,235,150,.35)'],parts:'leaf',sun:'komorebi',
     tag:['#1c3016','#e8f2dc','#cfe4b8'],big:[196,228,160],tintc:'#6f9a4a',cls:'z-bokuto'}};
 // 絶の刀の鞘の絵（キャンバスと薄い色）。絵の向きは刀の絵にそろえる（up の絵は上下を返す）
 function sayaOf(k){ if(!k||k.tier!=='絶'||!ZART[k.id]) return null; const T=zArt(k.id); if(T.SC) return T.SC;
   if(!(T.S.complete&&T.S.naturalWidth)) return null;
-  const cv=document.createElement('canvas'); cv.width=KIMG_W; cv.height=KIMG_H; const x=cv.getContext('2d'); if(T.up){ x.translate(0,KIMG_H); x.scale(1,-1); } x.drawImage(T.S,0,0,KIMG_W,KIMG_H);
-  T.SC={c:cv,p:tintCanvas(cv,PALE)}; return T.SC; }
+  if(T.F&&!(T.F.complete&&T.F.naturalWidth)) return null;
+  const mk=im=>{ const cv=document.createElement('canvas'); cv.width=KIMG_W; cv.height=KIMG_H; const x=cv.getContext('2d'); if(T.up){ x.translate(0,KIMG_H); x.scale(1,-1); } x.drawImage(im,0,0,KIMG_W,KIMG_H); return cv; };
+  const cv=mk(T.S), fv=T.F?mk(T.F):null; // fv: 透明なフィルムの鞘だけ（市販の木刀）。抜いた後・鯉口から先はこちら
+  T.SC={c:cv,p:tintCanvas(cv,PALE),f:fv,fp:fv?tintCanvas(fv,PALE):null}; return T.SC; }
 function zTheme(k){ return ZART[k&&k.id]||ZART.ouka; }  // 絶の刀の色と舞うもの（ZART にない絶は桜華の色）
-function zArt(id){ const a=ZART[id]||ZART.ouka; if(!a.S){ a.S=new Image(); if(a.saya) a.S.src=a.saya; a.B=new Image(); a.B.src=a.src; } return a; } // nosaya の刀は鞘の絵を読まない（S は空のまま）
+function zArt(id){ const a=ZART[id]||ZART.ouka; if(!a.S){ a.S=new Image(); if(a.saya) a.S.src=a.saya; a.B=new Image(); a.B.src=a.src; if(a.film){ a.F=new Image(); a.F.src=a.film; } } return a; } // film: 透明な鞘だけの絵（市販の木刀）
 function zArtHd(a){ if(!a.H){ a.H=new Image(); a.H.src=a.hd; } return a.H; }
 // 抜き身の絵: KATANA に入っていれば作り直した絵、まだなら元の絵
 // up の絵（八咫）は元の絵をそのまま使う（鞘・HDの絵と同じく刃が上で、反転しない）
@@ -1755,7 +1757,7 @@ function zTint(src,T){ // 赤黒く沈めた絵（一度だけ作る）。八咫
   ZTINT.set(key,c); return c;
 }
 function drawManga(x,W,H,rt,k,T,flip){
-  T=T||ZART.ouka; const KB=zBlade(k,T), SV=T.nosaya?KB:(T.S&&T.S.complete&&T.S.naturalWidth?T.S:null); if(!KB) return; // 市販の木刀の鞘は透明なフィルム: 納めた姿も木刀そのもの
+  T=T||ZART.ouka; const KB=zBlade(k,T), SV=T.S&&T.S.complete&&T.S.naturalWidth?T.S:null, FV=T.F&&T.F.complete&&T.F.naturalWidth?T.F:null; if(!KB) return; // 市販の木刀の鞘は透明なフィルム: FV＝フィルムだけ
   if(rt>=ZPEND) return;
   const ee=v=>1-Math.pow(1-Math.max(0,Math.min(1,v)),4);
   const BANDS=[
@@ -1799,8 +1801,9 @@ function drawManga(x,W,H,rt,k,T,flip){
   // 二: 鯉口が切られ、刃の付け根から白い光
   function b2(lt){ const mx=W*0.46, pull=ee(lt/0.3)*36; const sv=SV?zTint(SV,T):null, kv=zTint(KB,T);
     const dw=W*1.05, sx=60, sw=480, cx0=mx-((226-sx)/sw-0.5)*dw;
-    if(sv){ x.save(); x.beginPath(); x.rect(mx,0,W,H); x.clip(); img(sv,sx,sw,cx0,215,dw,0.0); x.restore(); }
-    x.save(); x.beginPath(); x.rect(0,0,mx+pull,H); x.clip(); img(kv,sx,sw,cx0-pull,215,dw,0.0); x.restore();
+    if(FV){ x.save(); x.beginPath(); x.rect(0,0,W,H); x.clip(); img(kv,sx,sw,cx0-pull,215,dw,0.0); x.restore(); x.save(); x.beginPath(); x.rect(mx,0,W,H); x.clip(); img(zTint(FV,T),sx,sw,cx0,215,dw,0.0); x.restore(); } // フィルム越しに木刀が見えたまま抜ける
+    else { if(sv){ x.save(); x.beginPath(); x.rect(mx,0,W,H); x.clip(); img(sv,sx,sw,cx0,215,dw,0.0); x.restore(); }
+    x.save(); x.beginPath(); x.rect(0,0,mx+pull,H); x.clip(); img(kv,sx,sw,cx0-pull,215,dw,0.0); x.restore(); }
     const fl=Math.min(1,lt/0.08)*(0.75+0.25*Math.sin(lt*30)); glow(mx+pull*0.5,215,170,fl);
     x.save(); x.globalCompositeOperation='lighter'; x.fillStyle=rgba(T.pale,fl*0.8); x.fillRect(mx+pull*0.5-220*fl,214,440*fl,2); x.fillRect(mx+pull*0.5-1,215-60*fl,2,120*fl); x.restore(); }
   // 三: 刃が闇を走る。刃文に紅が映る
@@ -1822,7 +1825,7 @@ function zetsuStage(k){
    場面は 1040x420 で描き、canvas の幅に合わせる（縦が余れば闇と花びらが広がり、足りなければ上下を切る）
    看板では刀を右へ寄せて小さくし、左を題字のために空ける。大きな「絶」と落款は描かない */
 function zRun(c,k,o){ o=Object.assign({flip:true},o||{});
-  const T=zArt(o.art||k.id), ZHD=zArtHd(T), ZSAYA=T.S, FE=T.parts==='feather', LE=T.parts==='leaf', NS=!!T.nosaya;
+  const T=zArt(o.art||k.id), ZHD=zArtHd(T), ZSAYA=T.S, FE=T.parts==='feather', LE=T.parts==='leaf', NS=!T.saya, FILM=T.F;
   if(T.up) o.flip=false; // 八咫の絵は元から刃が上
   const W=1040, H=420, x=c.getContext('2d');
   const P=[]; for(let i=0;i<(FE?120:LE?140:190);i++) P.push({k:Math.random(),x:Math.random()*W,y:Math.random()*H,v:(FE?14:20)+Math.random()*(FE?36:50),s:FE?7+Math.random()*9:3+Math.random()*8,r:Math.random()*6,w:Math.random()*6,d:Math.random()<(FE?.72:.3),
@@ -1865,9 +1868,10 @@ function zRun(c,k,o){ o=Object.assign({flip:true},o||{});
         if(t>A){ x.globalAlpha=1; x.save(); x.beginPath(); x.rect(0,-50,kx0+mouthI*sc,kh+100); x.clip(); x.shadowBlur=0; x.drawImage(KB,bx,0,kw,kh); x.restore(); }
       } else {
         // 鞘（鯉口から先だけ）。抜き終わると落ちて消える
-        const sa=1-eo((t-Cd)/0.5); if(sa>0){ x.save(); x.globalAlpha=sa; x.translate(0,(1-sa)*40); x.beginPath(); x.rect(kx0+mouthI*sc,-50,W,kh+100); x.clip(); x.drawImage(ZSAYA,kx0,0,kw,kh); x.restore(); }
-        // 刃: 鞘の中にある間は鯉口より先を隠す
-        x.save(); if(t<Cd){ x.beginPath(); x.rect(-W,-200,kx0+mouthI*sc+W,kh+400); x.clip(); }
+        const SAV=FILM&&FILM.complete&&FILM.naturalWidth?FILM:ZSAYA; // 市販の木刀: 透明なフィルムだけが残り、木刀は透けて見えたまま抜ける
+        const sa=1-eo((t-Cd)/0.5); if(sa>0){ x.save(); x.globalAlpha=sa; x.translate(0,(1-sa)*40); x.beginPath(); x.rect(kx0+mouthI*sc,-50,W,kh+100); x.clip(); x.drawImage(SAV,kx0,0,kw,kh); x.restore(); }
+        // 刃: 鞘の中にある間は鯉口より先を隠す（フィルムの鞘は隠さない）
+        x.save(); if(t<Cd&&SAV===ZSAYA){ x.beginPath(); x.rect(-W,-200,kx0+mouthI*sc+W,kh+400); x.clip(); }
         x.shadowColor=rgba(T.hot,.85); x.shadowBlur=24;
         const useHd=t>=Cd&&ZHD.complete&&ZHD.naturalWidth, BI=useHd?ZHD:KB, bh=useHd?kw*ZHD.naturalHeight/ZHD.naturalWidth:kh, by=(kh-bh)/2;
         x.drawImage(BI,bx,by,kw,bh); x.restore();
@@ -2023,7 +2027,7 @@ function zetsuZoom(k,again){
     S.x=Math.max(-mx,Math.min(mx,S.x)); S.y=Math.max(-my,Math.min(my,S.y)); im.style.transform='translate('+S.x+'px,'+S.y+'px) scale('+S.z+','+(UP?S.z:-S.z)+')'; };
   const zoomAt=(nz,cx,cy)=>{ const r=st.getBoundingClientRect(); nz=Math.max(1,Math.min(8,nz)); const ox=cx-r.left-r.width/2, oy=cy-r.top-r.height/2;
     S.x=ox-(ox-S.x)*nz/S.z; S.y=oy-(oy-S.y)*nz/S.z; S.z=nz; apply(); };
-  const sb=v.querySelector('[data-z="saya"]'); if(sb) sb.hidden=!!(ZART[k.id]&&ZART[k.id].nosaya); // 市販の木刀は鞘（フィルム）を見せない
+  const sb=v.querySelector('[data-z="saya"]'); if(sb) sb.hidden=!(ZART[k.id]&&ZART[k.id].sayaHd); // 鞘の大きな絵がある刀だけ
   const ZA=zArt(k.id), show=w=>{ im.src=w==='saya'?ZA.sayaHd:ZA.hd; S.z=1; S.x=S.y=0; apply(); v.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('on',b.dataset.z===w)); };
   v.onclick=e=>{ const b=e.target.closest('[data-z]'); if(!b) return; const z=b.dataset.z;
     if(z==='close'){ v.hidden=true; } else if(z==='again'){ v.hidden=true; (again||zetsuStage)(k); } else show(z); };

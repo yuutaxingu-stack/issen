@@ -600,6 +600,9 @@ const KIMG_W = 900, KIMG_H = 106, KTSUBA = 226, KCV = {};
 const KBASE = new Image(); if (window.ISSEN_KATANA_IMAGE) KBASE.src = window.ISSEN_KATANA_IMAGE;
 const lookOf = id => KLOOK[id] || KLOOK.mumei || { m: 'gold', s: {} };
 const hsl = (h, s, l) => { h = ((h % 360) + 360) % 360 / 360; const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; };
+/* 鞘が透明なフィルムの刀（市販の木刀）の、納めた姿の絵。絵は刀の絵と同じ向き・大きさ（元から刃が上） */
+const SHEATH = { bokuto: 'assets/katana_bokuto_saya.png' }, SHIMG = {};
+function sheathImg(id){ const src = SHEATH[id]; if (!src) return null; const im = SHIMG[id] || (SHIMG[id] = Object.assign(new Image(), { src })); return im.complete && im.naturalWidth ? im : null; }
 function katCanvas(id){
   if (KCV[id]) return KCV[id] === 1 ? null : KCV[id];
   const L = lookOf(id);
@@ -696,7 +699,7 @@ function drawFighter(p, fr){
     if (lk.t === '幻' || lk.t === '絶') { c.shadowColor = (lk.s && lk.s.glow) || 'rgba(255,255,255,.8)'; c.shadowBlur = 6; }
     c.drawImage(kc, -KTSUBA * 300 / KIMG_W, -18); c.restore();
   } else if (P.sheath && lookOf((GAME.kats || [])[p.i]).ns && katCanvas((GAME.kats || [])[p.i])) { // 市販の木刀: 鞘は透明なフィルムなので、納めた木刀が腰に透けて見える（柄を前に、刃を後ろへ）
-    const kn = katCanvas((GAME.kats || [])[p.i]), k = 82 / (KIMG_W - KTSUBA), an = Math.atan2(-14, -38);
+    const kn = sheathImg((GAME.kats || [])[p.i]) || katCanvas((GAME.kats || [])[p.i]), k = 82 / (KIMG_W - KTSUBA), an = Math.atan2(-14, -38); // 納めた姿の絵（フィルム越しの木刀）があればそれ
     c.save(); c.translate(hx + 10, hy + 8); c.rotate(an); c.scale(k * KIMG_W / 300, -k * KIMG_H / 36); c.drawImage(kn, -KTSUBA * 300 / KIMG_W, -18); c.restore();
   } else if (!P.sheath) {
     c.strokeStyle = '#2b2520'; c.lineWidth = 5; c.beginPath(); c.moveTo(hnx - Math.cos(sa) * 12, hny - Math.sin(sa) * 12); c.lineTo(hnx, hny); c.stroke();

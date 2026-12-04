@@ -8,14 +8,14 @@ const KATANA = eval('[' + m[1] + ']');
 const L = {};
 for (const k of KATANA) {
   const o = { t: k.tier };
-  if (k.src) { o.src = k.src; if (k.up) o.up = 1; }
+  if (k.src) { o.src = k.src; if (k.up) o.up = 1; if (k.nosaya) o.ns = 1; }
   else { o.w = k.wrap || null; o.m = k.metal || 'gold'; o.b = k.blade || null; }
   o.s = k.slash || {};
   L[k.id] = o;
 }
 const body = Object.keys(L).map(id => '  ' + id + ': ' + JSON.stringify(L[id])).join(',\n');
 const text = `/* 自動で作った刀の見た目の表（tools/action-katlook.js が js/game.js の KATANA から作る）。手で直さない。
-   t=階級 / w=柄巻の色 / m=鍔の金物 / b=刃の色 [r,g,b,濃さ] か 'iris' / s=斬った筋の色 / src=絶の絵（up=元から刃が上） */
+   t=階級 / w=柄巻の色 / m=鍔の金物 / b=刃の色 [r,g,b,濃さ] か 'iris' / s=斬った筋の色 / src=絶の絵（up=元から刃が上、ns=鞘を描かない） */
 (function(root){
 const K = {
 ${body}

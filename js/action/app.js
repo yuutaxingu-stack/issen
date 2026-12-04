@@ -294,7 +294,7 @@ const BOSS = {
   '上': { name: '烏天狗', cos: 'k_tengu', lv: 0.45, hp: 1.15, kat: null },
   '極': { name: '黒羽の山伏', cos: 'yamabushi', lv: 0.7, hp: 1.3, kat: null },
   '幻': { name: '夜烏', cos: 'yogarasu', lv: 0.9, hp: 1.5, kat: null },
-  '絶': { name: '八咫', cos: 'yata_kan', lv: 1.0, hp: 1.5, kat: 'yata', kit: 'yata' }
+  '絶': { name: '八咫', cos: 'yata_kan', lv: 1.0, hp: 1.0, kat: 'yata', kit: 'yata' }
 };
 const bossTier = () => { const t = decodeURIComponent((location.search.match(/[?&]t=([^&]+)/) || [])[1] || ''); return BOSS[t] ? t : '並'; };
 const bossKat = t => BOSS[t].kat || (() => { const ids = Object.keys(window.IssenKatLook || {}).filter(id => (IssenKatLook[id].t || '並') === t); return ids[0] || 'mumei'; })();
@@ -650,7 +650,7 @@ function drawFighter(p, fr){
   // 帯
   c.strokeStyle = col.main; c.lineWidth = 6; c.beginPath(); c.moveTo(hx - 6, hy + 4); c.lineTo(hx + 7, hy + 6); c.stroke();
   // 鞘
-  c.strokeStyle = '#2a2622'; c.lineWidth = 4; c.beginPath(); c.moveTo(hx + 4, hy + 6); c.lineTo(hx - 34, hy - 8); c.stroke();
+  if (!lookOf((GAME.kats || [])[p.i]).ns) { c.strokeStyle = '#2a2622'; c.lineWidth = 4; c.beginPath(); c.moveTo(hx + 4, hy + 6); c.lineTo(hx - 34, hy - 8); c.stroke(); } // 市販の木刀の鞘はフィルムなので見せない
   // 頭
   const hd = rad(P.lean + P.head);
   const hcx = shx + Math.sin(hd) * 15, hcy = shy + Math.cos(hd) * 15;

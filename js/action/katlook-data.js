@@ -1,5 +1,5 @@
 /* 自動で作った刀の見た目の表（tools/action-katlook.js が js/game.js の KATANA から作る）。手で直さない。
-   t=階級 / w=柄巻の色 / m=鍔の金物 / b=刃の色 [r,g,b,濃さ] か 'iris' / s=斬った筋の色 / src=絶の絵（up=元から刃が上） */
+   t=階級 / w=柄巻の色 / m=鍔の金物 / b=刃の色 [r,g,b,濃さ] か 'iris' / s=斬った筋の色 / src=絶の絵（up=元から刃が上、ns=鞘を描かない） */
 (function(root){
 const K = {
   mumei: {"t":"並","w":null,"m":"gold","b":null,"s":{"col":"#ffffff"}},
@@ -51,7 +51,8 @@ const K = {
   yogarasu: {"t":"極","w":[30,20,40],"m":"black","b":[90,60,140,0.42],"s":{"col":"#efe6ff","glow":"rgba(140,90,230,1)","double":true,"thick":1.3}},
   kaiki: {"t":"幻","w":[16,16,20],"m":"silver","b":"iris","s":{"rainbow":true,"glow":"rgba(230,230,255,1)","double":true,"thick":1.5}},
   iwato: {"t":"幻","w":[150,120,80],"m":"gold","b":[255,240,200,0.5],"s":{"col":"#fffbe8","glow":"rgba(255,230,150,1)","double":true,"thick":1.6}},
-  yata: {"t":"絶","src":"assets/katana_yata.png","up":1,"s":{"col":"#000000","glow":"rgba(255,255,255,1)","double":true,"thick":1.7,"feathers":true}}
+  yata: {"t":"絶","src":"assets/katana_yata.png?v=3","up":1,"s":{"col":"#000000","glow":"rgba(255,255,255,1)","double":true,"thick":1.7,"feathers":true}},
+  bokuto: {"t":"絶","src":"assets/katana_bokuto.png","up":1,"ns":1,"s":{"col":"#13240e","glow":"rgba(150,205,110,1)","double":true,"thick":1.7,"leaves":true}}
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = K; else root.IssenKatLook = K;
 })(typeof window !== 'undefined' ? window : globalThis);

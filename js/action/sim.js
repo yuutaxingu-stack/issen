@@ -623,6 +623,11 @@ Sim.prototype.hitTree = function(a, d, dmg, x, y){
 };
 const inCounter = d => d.st === 'atk' && MV[d.mv].counter && d.mvf >= MV[d.mv].s && d.mvf < MV[d.mv].s + MV[d.mv].a;
 Sim.prototype.triggerCounter = function(d, a){
+  if (a.st === 'atk' && MV[a.mv] && MV[a.mv].hane) { // 羽跳がカウンターに当たった: 抜けずに相手の手前で止まる（反撃が当たるように）
+    const side = a.hdx ? -sgn(a.hdx) : sgn(a.x - d.x) || -d.face;
+    a.haneBlk = true; a.hq = null; a.vx = 0; if (!a.ground) a.vy = 0;
+    a.x = Math.max(WALL_L, Math.min(WALL_R, d.x + side * 60 * FP));
+  }
   if (a.x !== d.x) d.face = sgn(a.x - d.x);
   this.startMove(d, 'ctrHit');
   this.hitstop = 12;

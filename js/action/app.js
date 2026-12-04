@@ -331,7 +331,7 @@ function startMode(mode){
   GAME.cos = [MYCOS, mode === 'boss' ? BOSS[GAME.boss].cos : null];
   GAME.kats = katsFor(mode);
   GAME.phase = mode === 'train' ? 'fight' : 'intro';
-  GAME.zin = mode !== 'train' && sim.p.some(p => p.kit === 'ouka') ? 110 : 0; // 絶の持ち主がいれば立ち合いの前に抜刀のカットイン
+  zetsuQueue(mode === 'train' ? [] : GAME.kats); // 絶の刀を持つ者がいれば立ち合いの前に抜刀のカットイン（一人ずつ）
   clearFx(); FX.hist = []; FX.last = null;
   document.body.dataset.mode = mode;
   showMenu(false); showOver(false);
@@ -358,7 +358,7 @@ function stepOnce(){
   if (DBG.pause || GAME.mode === 'menu' || GAME.mode === 'online' || PAUSED || EDIT) return;
   stepN++;
   if (GAME.phase === 'over') { tickParts(); return; }
-  if (GAME.phase === 'intro') { GAME.t++; if (GAME.t === 1 && GAME.zin) SND.play('draw'); if (GAME.t > 80 + GAME.zin) { GAME.phase = 'fight'; GAME.t = 0; GAME.zin = 0; } tickParts(); return; }
+  if (GAME.phase === 'intro') { GAME.t++; if (GAME.zin && GAME.t <= GAME.zin && GAME.t % ZLEN === 1) SND.play('draw'); if (GAME.t > 80 + GAME.zin) { GAME.phase = 'fight'; GAME.t = 0; GAME.zin = 0; } tickParts(); return; }
   if (FX.cut) { FX.cut.t++; if (FX.cut.t >= 64) FX.cut = null; tickParts(); return; } // カットインの間は両者止まる
   if (FX.finish) {
     FX.finish.t++;
@@ -1304,7 +1304,7 @@ function drawZetsuFinish(f, t){
   cx.globalAlpha = out;
   if (t >= 12 && t < 24) { cx.globalAlpha = (24 - t) / 12 * out; cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); cx.globalAlpha = out; }
   if (OUKA_IMG.complete && OUKA_IMG.naturalWidth && t > 6) { const u = Math.min(1, (t - 6) / 14), e = 1 - Math.pow(1 - u, 3), kw = s * 1.9, kh = kw * 106 / 900;
-    cx.save(); cx.translate(W / 2, H * 0.42); cx.rotate(-0.32); cx.shadowColor = 'rgba(255,90,130,1)'; cx.shadowBlur = 36; cx.drawImage(OUKA_IMG, -kw / 2 + (1 - e) * -W * 1.4, -kh / 2, kw, kh); cx.restore(); }
+    cx.save(); cx.translate(W / 2, H * 0.42); cx.rotate(-0.32); cx.scale(1, -1); /* 刃を上に（刀帳と同じ向き） */ cx.shadowColor = 'rgba(255,90,130,1)'; cx.shadowBlur = 36; cx.drawImage(OUKA_IMG, -kw / 2 + (1 - e) * -W * 1.4, -kh / 2, kw, kh); cx.restore(); }
   cx.restore();
   for (let i = 0; i < 260; i++) { const q = STORM[i]; cx.globalAlpha = 0.85 * out; cx.fillStyle = i % 3 ? CRIM[i % 3] : SAKURA[i % 3];
     cx.beginPath(); cx.ellipse(((q.x + t * 0.003 * q.s) % 1) * W, ((q.y + t * 0.005 * q.s) % 1) * H, 4 + q.s * 3, 2 + q.s * 1.5, q.r + t * 0.06, 0, Math.PI * 2); cx.fill(); }
@@ -1317,26 +1317,13 @@ function drawZetsuFinish(f, t){
     const r = s * 0.045; cx.fillStyle = '#8e0f22'; cx.fillRect(W / 2 - r, H * 0.2 - r, r * 2, r * 2); cx.fillStyle = '#ffe6ec'; cx.font = `${Math.round(r * 1.5)}px ${DISPLAY}`; cx.fillText('絶', W / 2, H * 0.2 + 1);
     cx.restore(); }
 }
-/* 立ち合いの前: 絶の刀を抜くカットイン */
-const SAYA_IMG = new Image(); SAYA_IMG.src = 'assets/katana_ouka_saya.png';
+/* 立ち合いの前: 絶の刀を抜くカットイン（js/zetsu-intro.js）。絶の刀（桜華・八咫・市販の木刀）を持つ者だけ、朱・藍の順に一人ずつ */
+const ZI = window.IssenZetsuIntro, ZLEN = ZI ? ZI.LEN : 110;
+const isZetsu = id => !!(ZI && id && ZI.has(id) && (lookOf(id).t === '絶'));
+function zetsuQueue(kats){ GAME.zq = [0, 1].filter(i => isZetsu((kats || [])[i])); GAME.zin = GAME.zq.length * ZLEN; if (ZI) ZI.preload(GAME.zq.map(i => kats[i])); return GAME.zin; }
 function drawZetsuIntro(t){
-  const L = GAME.zin, s = Math.min(W, H), who = sim.p.find(p => p.kit === 'ouka').i, fin = t > L - 16 ? (L - t) / 16 : 1;
-  cx.save(); cx.globalAlpha = fin;
-  const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#050102'); g.addColorStop(0.5, '#3a0610'); g.addColorStop(1, '#050102'); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-  const kw = Math.min(W * 0.92, s * 2.2), kh = kw * 106 / 900, cy = H * 0.5, x0 = (W - kw) / 2;
-  const pull = Math.max(0, Math.min(1, (t - 26) / 22)), ease = 1 - Math.pow(1 - pull, 3);
-  // 鞘から刃が抜けていく（刃の絵を左から見せる）
-  if (OUKA_IMG.complete && OUKA_IMG.naturalWidth) { const show = 226 / 900 + (1 - 226 / 900) * ease;
-    cx.save(); cx.shadowColor = 'rgba(255,110,150,.9)'; cx.shadowBlur = 20 + 30 * ease; cx.beginPath(); cx.rect(x0 - 10, cy - kh, kw * show + 10, kh * 2); cx.clip(); cx.drawImage(OUKA_IMG, x0 + ease * kw * 0.04, cy - kh / 2, kw, kh); cx.restore(); }
-  if (SAYA_IMG.complete && SAYA_IMG.naturalWidth && pull < 1) { cx.save(); cx.globalAlpha = fin * (1 - pull * 0.7); cx.beginPath(); cx.rect(x0 + kw * 0.25, cy - kh, kw, kh * 2); cx.clip(); cx.drawImage(SAYA_IMG, x0 + pull * kw * 0.5, cy - kh / 2 + 2, kw, kh); cx.restore(); }
-  if (t >= 46 && t < 56) { cx.globalAlpha = (56 - t) / 10 * fin; cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); cx.globalAlpha = fin; }
-  cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  if (t > 8) { cx.globalAlpha = Math.min(1, (t - 8) / 10) * fin; cx.font = `${Math.round(s * 0.05)}px ${DISPLAY}`; cx.fillStyle = COL[who].light; cx.fillText(whoName(who) + 'の刀', W / 2, H * 0.2); }
-  if (t > 50) { const a = Math.min(1, (t - 50) / 10) * fin, sc = 1 + Math.max(0, (60 - t) / 10) * 0.5;
-    cx.globalAlpha = a; cx.shadowColor = 'rgba(200,20,40,1)'; cx.shadowBlur = 30; cx.font = `${Math.round(s * 0.16 * sc)}px ${DISPLAY}`; cx.fillStyle = '#fff2f5'; cx.fillText('桜華', W / 2, H * 0.78);
-    cx.shadowBlur = 0; cx.fillStyle = '#8e0f22'; const r = s * 0.05; cx.fillRect(W / 2 + s * 0.2, H * 0.78 - r, r * 2, r * 2); cx.fillStyle = '#ffe6ec'; cx.font = `${Math.round(r * 1.5)}px ${DISPLAY}`; cx.fillText('絶', W / 2 + s * 0.2 + r, H * 0.78 + 1); }
-  cx.restore();
-  if (t > 46) { const n = Math.min(160, (t - 46) * 6); for (let i = 0; i < n; i++) { const q = STORM[i]; cx.globalAlpha = 0.8 * fin; cx.fillStyle = i % 3 ? SAKURA[i % 3] : CRIM[i % 3]; cx.beginPath(); cx.ellipse(q.x * W, ((q.y + t * 0.004 * q.s) % 1) * H, 4 + q.s * 2, 2 + q.s, q.r + t * 0.05, 0, Math.PI * 2); cx.fill(); } cx.globalAlpha = 1; }
+  const k = Math.max(0, Math.min(GAME.zq.length - 1, Math.floor((t - 1) / ZLEN))), who = GAME.zq[k];
+  ZI.draw(cx, W, H, t - k * ZLEN, GAME.kats[who], { who: whoName(who), col: COL[who].light, font: DISPLAY });
 }
 /* 段階が上がった瞬間のカットイン。止め絵で刀の絵が走り、大きな字が出る（この間は両者とも止まる） */
 const OUKA_IMG = new Image(); OUKA_IMG.src = 'assets/katana_ouka.png';
@@ -1353,7 +1340,7 @@ function drawCutin(){
   cx.fillStyle = '#ffd6e2'; cx.fillRect(-bw / 2 + (1 - slide) * bw, -bh / 2 - 3, bw, 3); cx.fillRect(-bw / 2 + (1 - slide) * bw, bh / 2, bw, 3);
   // 刀の絵が帯の中を走る
   if (OUKA_IMG.complete && OUKA_IMG.naturalWidth) { const kw = s * 1.5, kh = kw * 106 / 900, kx = -kw / 2 + (1 - Math.min(1, t / 16)) * -W * 1.2 + t * 1.2;
-    cx.shadowColor = 'rgba(255,120,160,.9)'; cx.shadowBlur = 24; cx.drawImage(OUKA_IMG, kx, -kh / 2, kw, kh); cx.shadowBlur = 0; }
+    cx.save(); cx.scale(1, -1); cx.shadowColor = 'rgba(255,120,160,.9)'; cx.shadowBlur = 24; cx.drawImage(OUKA_IMG, kx, -kh / 2, kw, kh); cx.restore(); } // 刃を上に
   cx.restore(); cx.save();
   // 光の一閃
   if (t >= 10 && t < 20) { cx.globalAlpha = (20 - t) / 10; cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); }
@@ -1768,7 +1755,7 @@ function onlineStart(o){
   sim = new A.Sim({ toWin: 2, kits: o.kits, dashRoll: o.dashRoll || [false, false] });
   GAME.cos = [null, null]; GAME.cos[o.me] = MYCOS; // 衣装: 相手の分はサーバーから
   if (o.oppId && window.IssenCostume) IssenCostume.load([o.oppId]).then(r => { if (GAME.mode === 'online' && GAME.cos) GAME.cos[1 - o.me] = r[0]; });
-  const zin = sim.p.some(p => p.kit === 'ouka') ? 110 : 0;
+  const zin = zetsuQueue(GAME.kats);
   ON = Object.assign({ L: { ph: 'intro', t: 0, zin, log: [] }, played: new Map(), hashes: {}, round: sim.roundNo, msg: '', done: false, wait: 0 }, o);
   ON.np = NPL.NetPlay({ me: o.me, delay: o.delay == null ? 2 : o.delay, maxRoll: 12, save: onSave, load: onLoad, step: onStep });
   GAME.phase = 'intro'; GAME.t = 0; GAME.zin = zin;
@@ -1783,7 +1770,7 @@ function onSave(){ return { s: structuredClone(Object.assign({}, sim)), L: struc
 function onLoad(z){ const s = new A.Sim(sim.opts); Object.assign(s, structuredClone(z.s)); sim = s; ON.L = structuredClone(z.L); }
 function onStep(inp, resim, f){
   const L = ON.L;
-  if (L.ph === 'intro') { L.t++; if (L.t === 1 && L.zin && !resim) SND.play('draw'); if (L.t > 80 + L.zin) { L.ph = 'fight'; L.t = 0; L.zin = 0; } }
+  if (L.ph === 'intro') { L.t++; if (L.zin && L.t <= L.zin && L.t % ZLEN === 1 && !resim) SND.play('draw'); if (L.t > 80 + L.zin) { L.ph = 'fight'; L.t = 0; L.zin = 0; } }
   else if (L.ph === 'fight') {
     sim.step(inp);
     for (const e of sim.ev) { // 見込みで一度見せた出来事は、計算し直しても二度は見せない

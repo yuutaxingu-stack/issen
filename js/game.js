@@ -391,6 +391,24 @@ function startMatch(mode,base){
   P.forEach(p=>{p.score=0;}); G.round=1; G.history=[];
   RUN.n=1; RUN.coins=0; RUN.newBest=false;
   startRound(base);
+  zetsuIntroStart(base);
+}
+/* 立ち合いの前: 絶の刀（桜華・八咫・市販の木刀）を持つ者がいれば、刀を抜くカットイン（js/zetsu-intro.js）。朱・藍の順に一人ずつ。
+   その分だけ「始め」を遅らせる（オンラインでも二人の刀から同じ長さになる） */
+const ZI=window.IssenZetsuIntro;
+function zetsuIntroStart(base){
+  G.zq=ZI&&G.mode!=='title'?[0,1].filter(i=>{ const k=katOf(i); return k&&k.tier==='絶'&&ZI.has(k.id); }):[];
+  G.zinAt=0; G.zinMs=G.zq.length*ZI_MS; G.zs=-1;
+  if(!G.zinMs) return; ZI.preload(G.zq.map(i=>katOf(i).id));
+  G.zinAt=(base!=null?base:gnow())+200; G.cueAt+=G.zinMs+200;
+}
+const ZI_MS=(window.IssenZetsuIntro?window.IssenZetsuIntro.LEN:110)*1000/60;
+function drawZetsuIntroG(c,now){
+  if(G.phase!=='ready'||!G.zinMs) return;
+  const e=now-G.zinAt; if(e<0||e>=G.zinMs) return;
+  const k=Math.floor(e/ZI_MS), who=G.zq[k], t=(e-k*ZI_MS)*60/1000;
+  if(c===ctx){ const key=k*2+(t>=46?1:0); if(key>G.zs){ G.zs=key; sfx(t>=46?'slash':'koi'); } }
+  ZI.draw(c,VW,VH,t,katOf(who).id,{who:whoName(who),col:COL[who].light,font:DISPLAY});
 }
 /* オンライン対戦を始める。o={me,seed,startAt,clockOff,oppKat,oppName,myName,send} */
 function startOnline(o){
@@ -1269,6 +1287,7 @@ function renderView(c,now,V,dt,vw){
   drawHUD(c,now,vw);
   drawCenterTexts(c,now,vw);
   drawButtons(c,vw);
+  drawZetsuIntroG(c,now);
   if(G.phase==='result') drawResult(c,now,vw);
   if(G.phase==='match') drawMatch(c,now,vw);
   if(G.phase==='title') drawTitle(c,now);

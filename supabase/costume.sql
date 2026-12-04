@@ -61,8 +61,8 @@ insert into public.costume_catalog (id, name, tier, note, ord, coin_price, steel
   ('ryu_haori',   '龍の羽織',  '幻', '金の鱗を織った羽織', 34, null, 1000, null),
   ('jingasa',     '藍の野良着',  '並', 'イベント「八咫降臨」で手に入る', 101, null, null, 'yata'),
   ('k_tengu',     '鈍色の袴',    '上', 'イベント「八咫降臨」で手に入る', 102, null, null, 'yata'),
-  ('yamabushi',   '柿渋の裁着袴','極', 'イベント「八咫降臨」で手に入る', 103, null, null, 'yata'),
-  ('yogarasu',    '深緑の十徳',      '幻', 'イベント「八咫降臨」で手に入る', 104, null, null, 'yata'),
+  ('yamabushi',   '縞の羽織袴','極', 'イベント「八咫降臨」で手に入る', 103, null, null, 'yata'),
+  ('yogarasu',    '煤竹の道中合羽',      '幻', 'イベント「八咫降臨」で手に入る', 104, null, null, 'yata'),
   ('yata_kan',    '鉄紺の着流し',  '絶', 'イベント「八咫降臨」で手に入る', 105, null, null, 'yata')
 on conflict (id) do update set name = excluded.name, tier = excluded.tier, note = excluded.note, ord = excluded.ord,
   coin_price = excluded.coin_price, steel_price = excluded.steel_price, event = excluded.event;

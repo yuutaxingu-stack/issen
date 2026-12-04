@@ -60,6 +60,17 @@ select pg_temp.expect_err($$select public.event_buy('yata', 'c_yata')$$, 'もう
 select public.set_costume('yata_kan');
 select pg_temp.ok((select wear from public.costume_own where id = '99999999-9999-9999-9999-999999999999') = 'yata_kan', '神様は全部の衣装を着られる');
 select public.god_event_feathers('yata', 800);
+\echo '--- アンロック: 衣装は着ているボスを倒すと、限定の一振りは全部のボスを倒すと'
+select pg_temp.expect_err($$select public.event_buy('yata', 'c_yogarasu')$$, 'まだ替えられません');
+select pg_temp.expect_err($$select public.event_buy('yata', 'katana')$$, 'まだ替えられません');
+select pg_temp.ok((select x ->> 'lock' = 'all' and x ->> 'name' is null and x ->> 'arg' is null from jsonb_array_elements(public.event_state('yata') -> 'items') x where x ->> 'id' = 'katana'), '一振りは全部倒すまで名前も姿も出さない');
+select pg_temp.ok((select x ->> 'lock' = '幻' and x ->> 'name' is not null from jsonb_array_elements(public.event_state('yata') -> 'items') x where x ->> 'id' = 'c_yogarasu'), '衣装は倒すボスの難易度を返す');
+select pg_temp.ok((select x ->> 'lock' is null from jsonb_array_elements(public.event_state('yata') -> 'items') x where x ->> 'id' = 'c_yata'), '倒した絶の衣装は替えられる');
+select pg_temp.ok((select x ->> 'lock' is null from jsonb_array_elements(public.event_state('yata') -> 'items') x where x ->> 'id' = 'coins'), '銭は鍵なし');
+select public.event_boss('yata', t) from unnest(array['並', '上', '極']) t;
+select pg_temp.expect_err($$select public.event_buy('yata', 'katana')$$, 'まだ替えられません');
+select public.event_boss('yata', '幻');
+select pg_temp.ok((select x ->> 'lock' is null and x ->> 'name' = '市販の木刀' from jsonb_array_elements(public.event_state('yata') -> 'items') x where x ->> 'id' = 'katana'), '全部倒すと一振りが現れる');
 select public.event_buy('yata', 'katana');
 select pg_temp.ok((select (owned ->> 'bokuto')::int from public.saves where id = '99999999-9999-9999-9999-999999999999') = 2, 'ショップで市販の木刀を替えると刀が増える（神様はもとから全部持っているので2）');
 select pg_temp.expect_err($$select public.event_buy('yata', 'katana')$$, 'もう替えられません');

@@ -37,15 +37,15 @@ function render(){
 }
 function drawFigs(t){
   document.querySelectorAll('canvas.fig').forEach(cv => { const c = cv.getContext('2d'), w = cv.width, h = cv.height; c.clearRect(0, 0, w, h);
-    c.save(); c.shadowColor = 'rgba(255,255,255,.55)'; c.shadowBlur = 5; CO.figure(c, w * 0.42, h * 0.93, h / 150, cv.dataset.cos || null, t / 16, '#0e0d10'); c.restore(); });
+    CO.figureGlow(c, w * 0.42, h * 0.93, h / 150, cv.dataset.cos || null, t / 16, '#0e0d10', null, 'rgba(255,255,255,.55)', 5); });
 }
 function drawBig(t){
   const cv = $('c_big'), c = cv.getContext('2d'), w = cv.width, h = cv.height; c.clearRect(0, 0, w, h);
   const g = c.createRadialGradient(w / 2, h * 0.55, 10, w / 2, h * 0.55, w * 0.6); g.addColorStop(0, 'rgba(239,232,214,.14)'); g.addColorStop(1, 'rgba(239,232,214,0)');
   c.fillStyle = g; c.fillRect(0, 0, w, h);
-  c.save(); c.shadowColor = 'rgba(255,255,255,.6)'; c.shadowBlur = 8; CO.figure(c, w * 0.42, h * 0.94, h / 150 * 0.92, SEL || null, t / 16, '#0e0d10'); c.restore();
+  CO.figureGlow(c, w * 0.42, h * 0.94, h / 150 * 0.92, SEL || null, t / 16, '#0e0d10', null, 'rgba(255,255,255,.6)', 8);
 }
-function tick(t){ if (S) drawBig(t); requestAnimationFrame(tick); }
+function tick(t){ if (S && !document.hidden && $('c_big').offsetParent) drawBig(t); requestAnimationFrame(tick); } // 見えていない間（ロッカーの別の札など）は描かない
 
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled || !S) return;

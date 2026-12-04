@@ -29,8 +29,8 @@ const LIST = {
   // イベント「八咫降臨」の限定（ボスの装束）
   jingasa:   { name: '藍の野良着', tier: '並', dress: true },
   k_tengu:   { name: '鈍色の袴',   tier: '上', dress: true },
-  yamabushi: { name: '柿渋の裁着袴', tier: '極', dress: true },
-  yogarasu:  { name: '深緑の十徳', tier: '幻', dress: true },
+  yamabushi: { name: '縞の羽織袴', tier: '極', dress: true },
+  yogarasu:  { name: '煤竹の道中合羽', tier: '幻', dress: true },
   yata_kan:  { name: '鉄紺の着流し', tier: '絶', dress: true } // dress: いつもの鉢巻と帯を巻かず、衣装が帯まで自分で描く
 };
 const BLACK = '#17161a', CROW = '#232129', SHEEN = 'rgba(120,130,170,.55)', GOLD = '#c9a54a', SHU = '#c8372d', WHITE = '#f4f1ea';
@@ -213,35 +213,40 @@ const DRAW = {
     for (const [w0, w1] of [[6, 13], [2, 6], [-3, -4], [-7, -12]]) { c.moveTo(...P(0.15, w0)); c.lineTo(...P(-1.25, w1 + sw)); } c.stroke(); c.restore();
     poly(c, [P(0.32, -11), P(0.34, -5), P(0.12, -5), P(0.1, -11)], HAKAMA_D); // 腰板
   },
-  yamabushi(c, L, g){ // 極「柿渋の裁着袴」: 鼠の小袖（袂のある袖）に、腿で膨らみ膝下で細く絞った柿渋の裁着袴。脚絆を巻く。上は短く、下が膨らむ形
-    const P = torso(g), sw = Math.sin(g.fr * 0.05) * 1.2;
-    const NEZU = '#55574f', NEZU_D = '#43453f', KAKI = '#74472b', KAKI_D = '#58351f', KYAHAN = '#3a3a36';
-    if (L === 'arm') { sleeve(c, g, NEZU, 0.6, 15, NEZU_D); return; }
+  yamabushi(c, L, g){ // 極「縞の羽織袴」: 腰丈の海松茶の羽織（細い袖）に、茶と墨の縦縞の袴。羽織の前は開いて小袖がのぞく。羽織紐は枯茶
+    const P = torso(g), sw = Math.sin(g.fr * 0.05) * 1.6;
+    const KOSODE = '#26252a', HAORI = '#4d4a37', HAORI_E = '#635f48', SHIMA = '#3e352c', SHIMA_D = '#211d1a', HIMO = '#7a6342';
+    if (L === 'arm') { sleeve(c, g, HAORI, 0.5, 7, HAORI_E); return; }
     if (L !== 'body') return;
-    poly(c, [P(1.03, 7), P(1.03, -8), P(0.15, -10), P(0.15, 9)], NEZU);
-    c.lineCap = 'round'; c.strokeStyle = '#6d6a60'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(...P(1.04, -1)); c.lineTo(...P(0.5, 7.5)); c.stroke();
-    c.strokeStyle = NEZU_D; c.lineWidth = 1.2; c.beginPath(); c.moveTo(...P(1.04, 1)); c.lineTo(...P(0.48, 8.5)); c.stroke();
-    // 裁着袴: 腿はゆったり、膝下で絞る。股の割れで二本の脚に分かれる
-    c.fillStyle = KAKI; c.beginPath(); c.moveTo(...P(0.22, -10)); c.lineTo(...P(0.22, 10)); c.quadraticCurveTo(...P(-0.35, 13.5 + sw), ...P(-0.74, 9));
-    c.lineTo(...P(-0.76, 2.5)); c.quadraticCurveTo(...P(-0.5, 0.5), ...P(-0.46, 0)); c.quadraticCurveTo(...P(-0.5, -0.5), ...P(-0.76, -2.5));
-    c.lineTo(...P(-0.74, -9)); c.quadraticCurveTo(...P(-0.35, -13.5 - sw), ...P(0.22, -10)); c.closePath(); c.fill();
-    c.strokeStyle = KAKI_D; c.lineWidth = 0.9; c.beginPath(); c.moveTo(...P(0.12, 4)); c.quadraticCurveTo(...P(-0.35, 8), ...P(-0.72, 6)); c.moveTo(...P(0.12, -4)); c.quadraticCurveTo(...P(-0.35, -8), ...P(-0.72, -6)); c.stroke(); // 襞
-    poly(c, [P(0.3, -11), P(0.32, 10.5), P(0.18, 10.5), P(0.16, -11)], KAKI_D); // 腰紐
-    poly(c, [P(-0.72, 2.5), P(-0.72, 9), P(-0.8, 8.5), P(-0.8, 3)], KYAHAN); poly(c, [P(-0.72, -9), P(-0.72, -2.5), P(-0.8, -3), P(-0.8, -8.5)], KYAHAN); // 膝下で絞る紐
+    poly(c, [P(1.03, 7), P(1.03, -8), P(0.1, -10), P(0.1, 9)], KOSODE);
+    // 袴: 腰から足首へ、上の袴より細身にまっすぐ落ちる。縦縞
+    c.fillStyle = SHIMA; c.beginPath(); c.moveTo(...P(0.22, -10)); c.lineTo(...P(0.22, 10)); c.quadraticCurveTo(...P(-0.6, 13), ...P(-1.24, 14 + sw));
+    c.lineTo(...P(-1.25, -13 + sw)); c.quadraticCurveTo(...P(-0.5, -12), ...P(0.22, -10)); c.closePath(); c.fill();
+    c.save(); c.clip(); c.strokeStyle = SHIMA_D; c.lineWidth = 0.9; c.beginPath();
+    for (let w = -13; w <= 13; w += 2.4) { c.moveTo(...P(0.25, w * 0.75)); c.lineTo(...P(-1.3, w + sw * 0.3)); } c.stroke(); c.restore();
+    // 羽織: 肩から腰の下まで。前は開く
+    c.fillStyle = HAORI; c.beginPath(); c.moveTo(...P(1.05, 1)); c.lineTo(...P(1.04, -8)); c.quadraticCurveTo(...P(0.3, -12), ...P(-0.32, -12.5 + sw * 0.4));
+    c.lineTo(...P(-0.34, 4)); c.quadraticCurveTo(...P(0.3, 4.5), ...P(0.62, 5)); c.closePath(); c.fill();
+    c.strokeStyle = HAORI_E; c.lineWidth = 1.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(...P(1.05, 1)); c.lineTo(...P(0.62, 5)); c.lineTo(...P(-0.34, 4)); c.stroke(); // 衿
+    c.strokeStyle = HIMO; c.lineWidth = 1.3; c.beginPath(); c.moveTo(...P(0.58, 4.6)); c.lineTo(...P(0.5, 6.4)); c.moveTo(...P(0.5, 6.4)); c.lineTo(...P(0.42, 5.2)); c.stroke(); // 羽織紐
   },
-  yogarasu(c, L, g){ // 幻「深緑の十徳」: 膝丈の墨の小袖に、腰丈の深緑の紗の十徳。透ける大きな袖が前と後ろに広がる。脚は膝から下が見える
-    const P = torso(g), sw = Math.sin(g.fr * 0.045) * 3, sw2 = Math.sin(g.fr * 0.045 + 1) * 2;
-    const SUMI2 = '#1e1f1e', SHA = 'rgba(46,72,56,.8)', SHA_E = 'rgba(120,150,120,.35)', HIMO = '#6c6a4e';
-    if (L === 'back') { c.fillStyle = SHA; c.beginPath(); c.moveTo(...P(1.0, -4)); c.lineTo(...P(1.0, -11)); c.quadraticCurveTo(...P(0.75, -27 + sw), ...P(0.15, -29 + sw));
-      c.lineTo(...P(0.1, -14 + sw2)); c.quadraticCurveTo(...P(0.5, -9), ...P(1.0, -4)); c.closePath(); c.fill(); return; } // 後ろの大袖
-    if (L === 'arm') { sleeve(c, g, SHA, 0.75, 22, SHA_E); return; } // 前の大袖（紗で腕が透ける）
+  yogarasu(c, L, g){ // 幻「煤竹の道中合羽」: 肩から膝まで覆う煤竹色の合羽が後ろへ広がって揺れ、頭に三度笠。下は墨の小袖と細い野袴
+    const P = torso(g), sw = Math.sin(g.fr * 0.045) * 2.6, sw2 = Math.sin(g.fr * 0.045 + 1.1) * 1.6;
+    const SUMI2 = '#1f1e1c', NOBAKAMA = '#2e2a26', KAPPA = '#4f4636', KAPPA_D = '#3a3328', KAPPA_E = '#655a46', KASA = '#7d6f50', KASA_D = '#5c5139';
+    if (L === 'head') { headFrame(c, g); // 三度笠: 浅く広い笠を目深に
+      c.fillStyle = KASA; c.beginPath(); c.moveTo(-21, 3); c.quadraticCurveTo(-12, 15, 1, 17); c.quadraticCurveTo(13, 15, 22, 4); c.quadraticCurveTo(1, 7, -21, 3); c.closePath(); c.fill();
+      c.strokeStyle = KASA_D; c.lineWidth = 0.7; c.beginPath(); for (const x of [-12, -5, 3, 10]) { c.moveTo(1, 16.5); c.lineTo(x * 1.6, 5); } c.stroke();
+      c.lineWidth = 1.2; c.beginPath(); c.moveTo(-21, 3); c.quadraticCurveTo(1, 7, 22, 4); c.stroke(); c.restore(); return; }
     if (L !== 'body') return;
-    poly(c, [P(1.03, 7), P(1.03, -8), P(-0.62, -10), P(-0.66, 9.5), P(0.1, 9)], SUMI2);
-    c.lineCap = 'round'; c.strokeStyle = '#57524a'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(...P(1.04, -1)); c.lineTo(...P(0.5, 7.5)); c.stroke();
-    c.fillStyle = SHA; c.beginPath(); c.moveTo(...P(1.06, 4)); c.lineTo(...P(1.05, -10)); c.quadraticCurveTo(...P(0.4, -14), ...P(-0.08, -15 + sw2));
-    c.lineTo(...P(-0.1, 2 + sw2 * 0.5)); c.quadraticCurveTo(...P(0.5, 3), ...P(1.06, 4)); c.closePath(); c.fill();
-    c.save(); c.clip(); c.strokeStyle = SHA_E; c.lineWidth = 0.5; c.beginPath(); for (let w = -15; w <= 4; w += 1.8) { c.moveTo(...P(1.1, w)); c.lineTo(...P(-0.2, w - 1)); } c.stroke(); c.restore(); // 紗の目
-    c.strokeStyle = HIMO; c.lineWidth = 1.2; c.beginPath(); c.moveTo(...P(0.6, 3.5)); c.quadraticCurveTo(...P(0.45, 6.5), ...P(0.35, 5)); c.stroke(); // 十徳の紐
+    poly(c, [P(1.03, 7), P(1.03, -8), P(-0.15, -10), P(-0.15, 9)], SUMI2);
+    c.fillStyle = NOBAKAMA; c.beginPath(); c.moveTo(...P(0.0, -9)); c.lineTo(...P(0.0, 9)); c.lineTo(...P(-0.95, 9.5)); c.lineTo(...P(-0.95, -9)); c.closePath(); c.fill();
+    // 合羽: 首から肩を包み、後ろへ広がって膝まで。前は開いて腕が出る
+    c.fillStyle = KAPPA; c.beginPath(); c.moveTo(...P(1.08, 5)); c.quadraticCurveTo(...P(1.12, -6), ...P(0.95, -11));
+    c.quadraticCurveTo(...P(0.1, -19 + sw2), ...P(-0.82, -22 + sw)); c.quadraticCurveTo(...P(-0.9, -10), ...P(-0.78, -2 + sw * 0.3));
+    c.quadraticCurveTo(...P(0.1, 1), ...P(0.72, 6)); c.closePath(); c.fill();
+    c.strokeStyle = KAPPA_D; c.lineWidth = 1; c.beginPath(); // 布の折れ
+    c.moveTo(...P(0.85, -6)); c.quadraticCurveTo(...P(0.0, -12 + sw2), ...P(-0.8, -15 + sw)); c.moveTo(...P(0.8, -1)); c.quadraticCurveTo(...P(0.0, -5), ...P(-0.78, -7 + sw * 0.6)); c.stroke();
+    c.strokeStyle = KAPPA_E; c.lineWidth = 1.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(...P(1.08, 5)); c.lineTo(...P(0.72, 6)); c.stroke(); // 合羽の衿
   },
   yata_kan(c, L, g){ // 絶: 鉄紺の着流しに角帯、墨の長羽織。羽織の袂だけが後ろへ長く垂れて揺れる（左右非対称）。白も持ち主の色も使わない
     const P = torso(g), sw = Math.sin(g.fr * 0.05) * 2.4, sw2 = Math.sin(g.fr * 0.05 + 0.8) * 1.6;
@@ -297,6 +302,23 @@ function figure(c, x, y, s, id, fr, ink, pose){ // pose: { am: 腕の角度, sa:
   c.restore();
 }
 
+/* figure を縁を光らせて描く。shadowBlur を付けたまま描くと線や布の一枚ごとにぼかして重い（カクつく）ので、
+   裏の canvas に描いてから、姿のまわりだけを一度のぼかしで重ねる */
+let GLOWCV = null;
+function figureGlow(c, x, y, s, id, fr, ink, pose, shCol, shBlur){
+  const M = c.getTransform(), lu = pose && pose.lunge ? Math.abs(pose.lunge) * s : 0;
+  const pts = [[x - 150 * s - lu, y - 215 * s], [x + 150 * s + lu, y - 215 * s], [x - 150 * s - lu, y + 25 * s], [x + 150 * s + lu, y + 25 * s]].map(([a, b]) => M.transformPoint(new DOMPoint(a, b)));
+  const W0 = c.canvas.width, H0 = c.canvas.height;
+  const x0 = Math.max(0, Math.floor(Math.min(...pts.map(q => q.x)))), y0 = Math.max(0, Math.floor(Math.min(...pts.map(q => q.y))));
+  const x1 = Math.min(W0, Math.ceil(Math.max(...pts.map(q => q.x)))), y1 = Math.min(H0, Math.ceil(Math.max(...pts.map(q => q.y))));
+  const w = x1 - x0, h = y1 - y0; if (w <= 0 || h <= 0) return;
+  if (!GLOWCV) GLOWCV = document.createElement('canvas');
+  if (GLOWCV.width < w || GLOWCV.height < h) { GLOWCV.width = Math.max(GLOWCV.width, w); GLOWCV.height = Math.max(GLOWCV.height, h); }
+  const o = GLOWCV.getContext('2d'); o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, w, h); o.translate(-x0, -y0); o.transform(M.a, M.b, M.c, M.d, M.e, M.f);
+  figure(o, x, y, s, id, fr, ink, pose);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.shadowColor = shCol; c.shadowBlur = shBlur; c.drawImage(GLOWCV, 0, 0, w, h, x0, y0, w, h); c.restore();
+}
+
 /* 着ている衣装をサーバーから（ネット対戦の相手にも着せる）。ids の順に [衣装id|null] を返す */
 const CACHE = {};
 function load(ids){
@@ -305,5 +327,5 @@ function load(ids){
   return N.sb.rpc('costumes_of', { p_ids: ids }).then(({ data, error }) => { if (!error && data) ids.forEach(id => { CACHE[id] = data[id] || null; }); return ids.map(id => CACHE[id] || null); }, () => ids.map(id => CACHE[id] || null));
 }
 function mine(){ try { return localStorage.getItem('issen-costume') || null; } catch (e) { return null; } }
-root.IssenCostume = { LIST, draw, plainBand, figure, load, mine, CACHE };
+root.IssenCostume = { LIST, draw, plainBand, figure, figureGlow, load, mine, CACHE };
 })(typeof window !== 'undefined' ? window : globalThis);

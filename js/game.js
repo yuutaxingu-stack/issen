@@ -1331,7 +1331,7 @@ let uiCache='';
 function updateUI(){
   const gearOn=G.mode!=='title'&&(G.phase==='ready'||G.phase==='fight');
   const menuOn=G.phase==='title'&&gachaEl.hidden;
-  const key=gearOn+'|'+menuOn+'|'+G.mode+'|'+!!ACCT+'|'+GOD+'|'+WALLET.coins+'|'+WALLET.best+'|'+JSON.stringify(ARM.owned);
+  const key=gearOn+'|'+menuOn+'|'+G.mode+'|'+!!ACCT+'|'+GOD+'|'+WALLET.coins+'|'+WALLET.best+'|'+JSON.stringify(ARM.owned)+'|'+ARM.equip.join(',');
   if(key===uiCache) return; uiCache=key; exportForAction();
   gearEl.hidden=!gearOn; gearEl.classList.toggle('mid',G.mode==='vs'); gearEl.textContent=G.mode==='vs'?'止':G.mode==='online'?'退出':'一時停止';
   document.querySelector('#pausep h2').textContent=G.mode==='online'?'退出しますか':'一時停止';
@@ -1343,7 +1343,7 @@ function updateUI(){
 /* 遊ぶボタン: 一閃 / 新・一閃（CPU戦・稽古）/ 二人戦（一閃・新・一閃）（2026-11-30 全員へ） */
 const pickEl=document.getElementById('m_pick');
 // 別のページへ行くときは毎回ちがう印（r=）を付けて、端末に残った古いページではなく最新を読む
-function goPage(u){ location.href=u+(u.indexOf('?')<0?'?':'&')+'r='+Date.now().toString(36); }
+function goPage(u){ exportForAction(); location.href=u+(u.indexOf('?')<0?'?':'&')+'r='+Date.now().toString(36); }
 window.IssenGo=goPage;
 const PICKS={
   new:[['CPU戦','一本勝負で勝ち抜く',()=>{goPage('action.html?m=cpu');}],['稽古','技とフレームの確かめ',()=>{goPage('action.html?m=train');}]],

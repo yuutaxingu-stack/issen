@@ -723,7 +723,11 @@ function drawBody(c,x,gy,h,face,J,o){
   const sayaAt=(m,full)=>{ const q=M(m); c.save(); c.translate(q[0],q[1]); c.rotate(Math.atan2(-dy,-dx*face)); c.scale(1,face);
     if(full) c.drawImage(simg,-KIMG_TSUBA*kk,-KT/2,KL,KT); else { const sx=KIMG_TSUBA+14; c.drawImage(simg,sx,0,KIMG_W-sx,KIMG_H,14*kk,-KT/2,(KIMG_W-sx)*kk,KT); } c.restore(); };
   if(!simg&&!(o.kat&&o.kat.nosaya)) poly([s1,s2],o.mono||'#1d1512',lw*1.1); // 市販の木刀の鞘はフィルムなので見せない
-  if(!J.blade){
+  if(!J.blade&&o.kat&&o.kat.nosaya&&kimg){
+    // 市販の木刀: 鞘は透明なフィルムなので、納めた木刀がそのまま透けて見える。溜めでは木刀ごと前へ滑る
+    const g=(o.glint||0)*0.1, q=M([s2[0]+dx*g,s2[1]+dy*g]); c.save(); c.translate(q[0],q[1]); c.rotate(Math.atan2(-dy,-dx*face)); c.scale(1,face);
+    c.drawImage(kimg,-KIMG_TSUBA*kk,-KT/2,KL,KT); c.restore();
+  } else if(!J.blade){
     // 居合の溜め: 柄が前へ滑り、鯉口から刀身がのぞく（鞘は腰に残る）
     const g=(o.glint||0)*0.1; const m=[s2[0]+dx*g,s2[1]+dy*g];
     if(simg&&g>0) sayaAt(s2,false);
@@ -1731,7 +1735,7 @@ function zTint(src,T){ // 赤黒く沈めた絵（一度だけ作る）。八咫
   ZTINT.set(key,c); return c;
 }
 function drawManga(x,W,H,rt,k,T,flip){
-  T=T||ZART.ouka; const SV=T.S&&T.S.complete&&T.S.naturalWidth?T.S:null, KB=zBlade(k,T); if(!KB) return;
+  T=T||ZART.ouka; const KB=zBlade(k,T), SV=T.nosaya?KB:(T.S&&T.S.complete&&T.S.naturalWidth?T.S:null); if(!KB) return; // 市販の木刀の鞘は透明なフィルム: 納めた姿も木刀そのもの
   if(rt>=ZPEND) return;
   const ee=v=>1-Math.pow(1-Math.max(0,Math.min(1,v)),4);
   const BANDS=[

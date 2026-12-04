@@ -664,6 +664,7 @@ function drawFighter(p, fr){
   let hnx = shx + Math.cos(am) * 30, hny = shy + Math.sin(am) * 30;
   if (P.sheath) { hnx = hx + 6; hny = hy + 8; }
   c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(shx, shy); c.lineTo(hnx, hny); c.stroke();
+  if (CO) { cg.ex = (shx + hnx) / 2; cg.ey = (shy + hny) / 2; cg.wx = hnx; cg.wy = hny; c.save(); CO.draw(c, cos, 'arm', cg); c.restore(); } // 袖（腕の上に重ねる）
   const sa = rad(P.sw);
   const tipx = hnx + Math.cos(sa) * 82, tipy = hny + Math.sin(sa) * 82;
   const ext = p.st === 'atk' ? (MV[p.mv].ext || 0) : 0; // 刀より先まで届く技は軌跡も伸ばす

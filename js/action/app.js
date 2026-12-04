@@ -650,7 +650,7 @@ function drawFighter(p, fr){
   // 帯
   c.strokeStyle = col.main; c.lineWidth = 6; c.beginPath(); c.moveTo(hx - 6, hy + 4); c.lineTo(hx + 7, hy + 6); c.stroke();
   // 鞘
-  c.strokeStyle = '#2a2622'; c.lineWidth = 4; c.beginPath(); c.moveTo(hx + 4, hy + 6); c.lineTo(hx - 34, hy - 8); c.stroke();
+  if (!lookOf((GAME.kats || [])[p.i]).ns) { c.strokeStyle = '#2a2622'; c.lineWidth = 4; c.beginPath(); c.moveTo(hx + 4, hy + 6); c.lineTo(hx - 34, hy - 8); c.stroke(); } // 市販の木刀の鞘はフィルムなので見せない
   // 頭
   const hd = rad(P.lean + P.head);
   const hcx = shx + Math.sin(hd) * 15, hcy = shy + Math.cos(hd) * 15;

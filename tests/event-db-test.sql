@@ -59,7 +59,10 @@ select pg_temp.ok((public.event_buy('yata', 'c_yata') -> 'state' ->> 'feathers')
 select pg_temp.expect_err($$select public.event_buy('yata', 'c_yata')$$, 'もう替えられません');
 select public.set_costume('yata_kan');
 select pg_temp.ok((select wear from public.costume_own where id = '99999999-9999-9999-9999-999999999999') = 'yata_kan', '神様は全部の衣装を着られる');
-select pg_temp.expect_err($$select public.event_buy('yata', 'katana')$$, '準備中');
+select public.god_event_feathers('yata', 800);
+select public.event_buy('yata', 'katana');
+select pg_temp.ok((select (owned ->> 'bokuto')::int from public.saves where id = '99999999-9999-9999-9999-999999999999') = 2, 'ショップで市販の木刀を替えると刀が増える（神様はもとから全部持っているので2）');
+select pg_temp.expect_err($$select public.event_buy('yata', 'katana')$$, 'もう替えられません');
 
 \echo '--- 公開する'
 select public.god_event_set('yata', true, now() - interval '1 hour', now() + interval '7 days');

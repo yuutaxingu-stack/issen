@@ -219,6 +219,16 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--ui);use
 #zzoom.z-yata .zzbar button{border-color:rgba(255,255,255,.45);background:rgba(4,4,5,.7);color:#f4f4f6;}
 #zzoom.z-yata .zzbar button.on{background:#f2f2f6;border-color:#fff;color:#050506;}
 .zmark.z-yata{background:linear-gradient(160deg,#2a2a30,#020203);color:#fbfbfd;box-shadow:inset 0 0 0 1px #e8e8ee,0 0 8px rgba(255,255,255,.5);}
+/* 市販の木刀（自然の緑） */
+.gdsheet.t4.z-bokuto{border-color:rgba(168,214,128,.65);box-shadow:0 0 30px rgba(127,165,86,.18);}
+.gdsheet.t4.z-bokuto:not(.unk){background:linear-gradient(180deg,#14220f,#050a05 60%);}
+.gdsheet.t4.z-bokuto:not(.unk) .gm{color:#eaf4dc;text-shadow:0 0 14px rgba(168,214,128,.6);}
+.gdsheet.t4.z-bokuto .gzw h3{color:#cfe4b8;}
+#zzoom.z-bokuto .zzst img{filter:drop-shadow(0 0 16px rgba(168,214,128,.45));}
+#zzoom.z-bokuto{background:radial-gradient(ellipse at 50% 45%,#2c4224,#040805 70%);}
+#zzoom.z-bokuto .zzbar button{border-color:rgba(190,230,160,.45);background:rgba(4,8,4,.7);color:#e8f2dc;}
+#zzoom.z-bokuto .zzbar button.on{background:#cfe4b8;border-color:#e8f2dc;color:#0e1a0b;}
+.zmark.z-bokuto{background:linear-gradient(160deg,#4c7536,#0e1a0b);color:#e8f2dc;box-shadow:inset 0 0 0 1px #a9c77e,0 0 8px rgba(140,200,100,.45);}
 .gbo{grid-column:1/-1;padding:8px 10px;border-radius:3px;border:1px dashed rgba(240,240,246,.6);background:rgba(10,10,12,.7);color:#f4f4f6;font-family:var(--ui);font-size:12.5px;letter-spacing:.08em;cursor:pointer;line-height:1.4;}
 .gbo.ask{border-style:solid;border-color:#e0405a;background:#5a0a14;color:#fff;}
 .gbo:disabled{opacity:.5;cursor:default;}
@@ -251,3 +261,4 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--ui);use
 #ev_prep .evp-h{color:#a39d8a;font-size:12px;letter-spacing:.1em}
 #ev_prep .evp-f b{font-size:22px;color:#fffdf6}
 #ev_prep button{margin-top:6px;width:100%;padding:9px;background:none;border:1px solid rgba(255,253,246,.4);border-radius:4px;color:#ece6d6;font:inherit;cursor:pointer}
+.gcard.t4.z-bokuto{border-color:rgba(168,214,128,.6);box-shadow:0 0 22px rgba(127,165,86,.14) inset;}

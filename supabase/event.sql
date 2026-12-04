@@ -136,7 +136,7 @@ insert into public.title_catalog (id, name, note, ord, katana) values
 on conflict (id) do update set name = excluded.name, note = excluded.note, ord = excluded.ord, katana = excluded.katana;
 
 insert into public.event_items (event, id, kind, arg, amount, price, lim, ready, name, note, ord) values
-  ('yata', 'katana',     'katana',  null,          1, 800, 1,    false, '限定の一振り',  'イベントだけの階級の刀（準備中）', 1),
+  ('yata', 'katana',     'katana',  'bokuto',      1, 800, 1,    true,  '市販の木刀',    '絶の一振り。鞘はない', 1),
   ('yata', 'c_jingasa',  'costume', 'jingasa',     1,  50, 1,    true,  '烏の陣笠',     '並の装束', 10),
   ('yata', 'c_tengu',    'costume', 'k_tengu',     1, 100, 1,    true,  '烏天狗',       '上の装束', 11),
   ('yata', 'c_yamabushi','costume', 'yamabushi',   1, 200, 1,    true,  '黒羽の山伏',   '極の装束', 12),

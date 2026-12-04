@@ -285,9 +285,16 @@ let SNAP = { acct: false, owned: [] };
 try { const q = JSON.parse(localStorage.getItem('issen-action-arm-v1') || 'null'); if (q && Array.isArray(q.owned)) SNAP = q; } catch (e) {}
 if (!SNAP.owned.some(k => k.id === 'mumei')) SNAP.owned.unshift({ id: 'mumei', mei: '無銘', tier: '並' });
 const owns = id => SNAP.owned.some(k => k.id === id);
-const KITS = [(SNAP.equip && owns(SNAP.equip[0])) ? SNAP.equip[0] : 'mumei', (SNAP.equip && owns(SNAP.equip[1])) ? SNAP.equip[1] : 'mumei'];
-try { const k = JSON.parse(localStorage.getItem('issen-action-kit2') || 'null'); if (Array.isArray(k)) k.forEach((v, i) => { if (owns(v)) KITS[i] = v; }); } catch (e) {}
-function saveKits(){ try { localStorage.setItem('issen-action-kit2', JSON.stringify(KITS)); } catch (e) {} }
+/* 持たせる刀（2026-12-04 分けた）:
+   LOCK = ロッカーの刀（朱・藍）。CPU戦・二人対戦・ネット対戦はいつもこれ（一閃のタイトルが issen-action-arm-v1 の equip に置く）
+   TRAIN = 稽古の中で選んだ刀（issen-action-train-kat）。稽古だけで使い、ロッカーの刀は変えない
+   BOSSK = 八咫降臨の入口で選んだ刀（issen-action-kit2 の一つ目、event.js が書く）。ボス戦だけ */
+const LOCK = [0, 1].map(i => (SNAP.equip && owns(SNAP.equip[i])) ? SNAP.equip[i] : 'mumei');
+let TRAIN = LOCK[0], BOSSK = LOCK[0];
+try { const v = localStorage.getItem('issen-action-train-kat'); if (owns(v)) TRAIN = v; } catch (e) {}
+try { const k = JSON.parse(localStorage.getItem('issen-action-kit2') || 'null'); if (Array.isArray(k) && owns(k[0])) BOSSK = k[0]; } catch (e) {}
+function saveTrain(){ try { localStorage.setItem('issen-action-train-kat', TRAIN); } catch (e) {} }
+const myKatFor = (mode, i) => i ? LOCK[1] : mode === 'train' ? TRAIN : mode === 'boss' ? BOSSK : LOCK[0];
 /* イベント「八咫降臨」のボス（?m=boss&t=並〜絶）。lv = CPU の強さ、hp = 体力の倍率、kit = 技 */
 const BOSS = {
   '並': { name: '烏の雑兵', cos: 'jingasa', lv: 0.2, hp: 1.0, kat: 'yata' },
@@ -304,11 +311,11 @@ const kitOf = id => (id === 'ouka' || id === 'yata') && owns(id) ? id : 'common'
 const rollFor = mode => [!!OPT.dashRoll, mode === 'vs' ? !!OPT.dashRoll : false];
 // 見た目の刀（技は kitsFor が決める）。CPU は相手ごとに並〜幻から一振り
 const cpuKat = n => { const ids = Object.keys(window.IssenKatLook || {}).filter(id => (IssenKatLook[id].t || '並') !== '絶'); return ids.length ? ids[(n * 7 + 3) % ids.length] : 'mumei'; };
-const katsFor = mode => mode === 'boss' ? [KITS[0], bossKat(GAME.boss)] : mode === 'vs' ? [KITS[0], KITS[1]] : mode === 'cpu' ? [KITS[0], cpuKat(GAME.n || 1)] : [KITS[0], 'mumei'];
-const kitsFor = mode => mode === 'boss' ? [kitOf(KITS[0], mode), BOSS[GAME.boss].kit || 'common'] : mode === 'vs' ? [kitOf(KITS[0], mode), kitOf(KITS[1], mode)] : [kitOf(KITS[0], mode), 'common'];
+const katsFor = mode => { const m = myKatFor(mode, 0); return mode === 'boss' ? [m, bossKat(GAME.boss)] : mode === 'vs' ? [m, LOCK[1]] : mode === 'cpu' ? [m, cpuKat(GAME.n || 1)] : [m, 'mumei']; };
+const kitsFor = mode => { const m = kitOf(myKatFor(mode, 0), mode); return mode === 'boss' ? [m, BOSS[GAME.boss].kit || 'common'] : mode === 'vs' ? [m, kitOf(LOCK[1], mode)] : [m, 'common']; };
 function recordWin(r){ // 勝った刀の戦績と銭
   const i = r.winner; if (i < 0 || GAME.mode === 'train' || ((GAME.mode === 'cpu' || GAME.mode === 'boss') && i !== 0)) return;
-  const id = KITS[i]; if (!owns(id)) return;
+  const id = myKatFor(GAME.mode, i); if (!owns(id)) return;
   const vs = GAME.mode === 'vs', coin = vs ? Math.ceil((COIN[r.tier] || 0) / 3) : COIN[r.tier] || 0; // 同じ端末の二人対戦は銭3分の1
   try { const a = JSON.parse(localStorage.getItem('issen-action-out-v1') || '[]'); const o = { f: r.name, k: id, acct: !!SNAP.acct, t: Date.now(), g: 'new' }; if (vs) o.m = 'vs'; a.push(o); localStorage.setItem('issen-action-out-v1', JSON.stringify(a.slice(-200))); } catch (e) {}
   GAME.coins = (GAME.coins || 0) + coin;
@@ -637,7 +644,7 @@ function fighterSprite(i, w, h){ // 姿を描く裏の canvas（姿のまわり�
 function drawFighter(p, fr){
   const P = pose(p, fr), col = COL[p.i], INK = WORLD.y * Math.max(WORLD.e, WORLD.tot) > 0.5 ? '#e6e6ec' : INK0; // 皆既の闇では白い墨で描いて見やすく
   const sx = wx(p.x / FP), sy = wy(p.y / FP), z = cam.z;
-  const glow = WORLD.f > 0.3 ? [`rgba(255,214,224,${0.8 * WORLD.f})`, 8] : WORLD.y * Math.max(WORLD.e, WORLD.tot) > 0.3 ? ['rgba(255,255,255,.9)', 10] : null; // 皆既の闇・落花の夜でも姿が見えるように縁を光らせる
+  const glow = WORLD.f > 0.3 ? [`rgba(255,214,224,${0.8 * WORLD.f})`, 8] : WORLD.y * Math.max(WORLD.e, WORLD.tot) > 0.3 ? ['rgba(255,255,255,.9)', 10] : WORLD.g * WORLD.n > 0.3 ? ['rgba(210,240,170,.75)', 8] : null; // 皆既の闇・落花の夜でも姿が見えるように縁を光らせる
   // 衣装を着ていて縁を光らせるときは、線や布の一枚ごとにぼかすと重い（カクつく）。別の canvas に描いて、最後に一度だけぼかして重ねる
   const M = cx.getTransform(), BB = glow && (GAME.cos || [])[p.i] ? (() => { const o = M.transformPoint(new DOMPoint(sx, sy)), R = 175 * z * Math.hypot(M.a, M.b);
     const x0 = Math.floor(o.x - R), y0 = Math.floor(o.y - R * 1.4); return { x0, y0, w: Math.ceil(R * 2), h: Math.ceil(R * 2) }; })() : null;
@@ -1155,6 +1162,7 @@ function drawBg(fr){
     for (let y = -b.node * z; y > -H * 1.3; y -= b.node * z) cx.fillRect(-bw / 2 - 1, y, bw + 2, Math.max(1.5, 2.5 * z));
     cx.restore();
   }
+  drawForestWorld(fr);
   drawSakuraWorld(fr);
   drawYataWorld(fr);
   // 地面
@@ -1162,39 +1170,85 @@ function drawBg(fr){
   cx.fillStyle = sdOn ? '#2a0806' : '#3a3d30'; cx.fillRect(0, gy, W, H - gy);
   if (WORLD.b > 0.01) { cx.globalAlpha = WORLD.b * (1 - WORLD.f); cx.fillStyle = '#5b2f3b'; cx.fillRect(0, gy, W, H - gy); cx.globalAlpha = WORLD.f; cx.fillStyle = '#160204'; cx.fillRect(0, gy, W, H - gy); cx.globalAlpha = 1;
     cx.globalAlpha = 1; }
+  if (WORLD.g > 0.01) { cx.globalAlpha = WORLD.g * (1 - WORLD.n); cx.fillStyle = '#3f5530'; cx.fillRect(0, gy, W, H - gy); cx.globalAlpha = WORLD.g * WORLD.n; cx.fillStyle = '#06100a'; cx.fillRect(0, gy, W, H - gy); cx.globalAlpha = 1; }
   drawYataGround();
   if (WORLD.y < 0.5) cx.fillStyle = sdOn ? 'rgba(255,120,90,.2)' : 'rgba(239,232,214,.18)'; cx.fillRect(0, gy, W, 2);
   // 端の太い竹
-  for (const ex of [A.WALL_L / FP - 30, A.WALL_R / FP + 30]) { const x = wx(ex); cx.fillStyle = WORLD.y > 0.5 ? '#0c0c0f' : sdOn ? '#200403' : '#2d3227'; cx.fillRect(x - 24 * cam.z, 0, 48 * cam.z, gy); }
+  for (const ex of [A.WALL_L / FP - 30, A.WALL_R / FP + 30]) { const x = wx(ex); cx.fillStyle = WORLD.y > 0.5 ? '#0c0c0f' : WORLD.g > 0.5 ? (WORLD.n > 0.5 ? '#020502' : '#2c3a22') : sdOn ? '#200403' : '#2d3227'; cx.fillRect(x - 24 * cam.z, 0, 48 * cam.z, gy); }
   // 足場（倒れた竹）
   for (const pl of A.PLATS) {
     const xa = wx(pl.x0 / FP), xb = wx(pl.x1 / FP), x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), y = wy(pl.y / FP);
-    cx.fillStyle = WORLD.y > 0.5 ? '#1e1e23' : sdOn ? '#3a0c08' : '#5d6447'; cx.fillRect(x0, y - 1, x1 - x0, 11 * cam.z);
+    cx.fillStyle = WORLD.y > 0.5 ? '#1e1e23' : WORLD.g > 0.5 ? (WORLD.n > 0.5 ? '#0d1a0e' : '#5a4a32') : sdOn ? '#3a0c08' : '#5d6447'; cx.fillRect(x0, y - 1, x1 - x0, 11 * cam.z);
     cx.fillStyle = 'rgba(0,0,0,.3)'; for (let x = x0 + 40 * cam.z; x < x1; x += 70 * cam.z) cx.fillRect(x, y - 1, 2.5 * cam.z, 11 * cam.z);
     cx.fillStyle = 'rgba(255,255,240,.15)'; cx.fillRect(x0, y - 1, x1 - x0, 2);
   }
   // 笹（桜の世界では花びらに替わる）
   if (WORLD.b > 0.5 || WORLD.y > 0.5) return;
-  cx.fillStyle = sdOn ? 'rgba(200,40,30,.7)' : 'rgba(70,84,60,.5)';
+  cx.fillStyle = WORLD.g > 0.5 ? (WORLD.n > 0.5 ? 'rgba(200,236,170,.55)' : 'rgba(78,118,52,.65)') : sdOn ? 'rgba(200,40,30,.7)' : 'rgba(70,84,60,.5)'; // 森では青葉（夜は葉だけが白く光る）
   for (let k = 0; k < 14; k++) { const t = (fr * 0.6 + k * 97) % (H + 80), x = (k * 173 + Math.sin((fr + k * 40) * 0.02) * 40) % W; cx.save(); cx.translate(x, t - 40); cx.rotate(Math.sin(fr * 0.03 + k) * 0.8); cx.fillRect(-6, -1.5, 12, 3); cx.restore(); }
 }
 
 /* ---------- 桜華の世界 ----------
    木が満開になると竹林が桜の森に、落花になると赤黒い夜に花が吹き荒れる世界に塗り替わる（両方の画面とも） */
-const WORLD = { b: 0, f: 0, k: 0, m: 0, y: 0, e: 0, tot: 0 }; // y = 八咫の野, e = 皆既（互いに後なし）, tot = 食甚の一瞬の皆既
+const WORLD = { b: 0, f: 0, k: 0, m: 0, y: 0, e: 0, tot: 0, g: 0, n: 0, pk: null }; // y = 八咫の野, e = 皆既（互いに後なし）, tot = 食甚の一瞬の皆既
 const SKTREES = []; (function(){ let s = 4242; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   // 奥行きなし: 同じ大きさ・同じ色の木を一列に（2026-11-26 ユーザー指定）
   for (let k = 0; k < 9; k++) { const blobs = []; for (let j = 0; j < 9; j++) blobs.push([(r() - 0.5) * 1.6, r() * 0.7, 0.35 + r() * 0.45]);
     SKTREES.push({ layer: 1, x: 20 + k * 195 + (r() - 0.5) * 60, h: 470 * (0.9 + r() * 0.2), w: 175 * (0.9 + r() * 0.2), blobs }); } })();
 function updateWorld(){
   let st = 0; for (const p of sim.p) if (p.tree && p.tree.stage > st) st = p.tree.stage;
-  const yata = sim.p.some(p => p.kit === 'yata'); // 八咫を持つ者がいる戦場は枯れ木の野（桜華の満開・落花が来れば桜に塗り替わる）
-  const zetsu = !yata && sim.p.some(p => p.kit === 'ouka'); // 絶の刀を持つ者がいる戦場は、最初から桜の森
+  // 市販の木刀（技のない絶）を持つ者がいれば青葉の森。ほかの絶の刀とぶつかれば、一本ごとに朱・藍の刀の戦場を交互に（一閃と同じ。一本勝負は朱）
+  const th = i => (GAME.kats || [])[i] === 'bokuto' ? 'g' : sim.p[i].kit === 'yata' ? 'y' : sim.p[i].kit === 'ouka' ? 'k' : null;
+  if (!sim.over) { const t0 = th(0), t1 = th(1); WORLD.pk = t0 && t1 ? ((sim.wins[0] + sim.wins[1]) % 2 ? t1 : t0) : (t0 || t1); }
+  const forest = WORLD.pk === 'g';
+  const yata = !forest && sim.p.some(p => p.kit === 'yata'); // 八咫を持つ者がいる戦場は枯れ木の野（桜華の満開・落花が来れば桜に塗り替わる）
+  const zetsu = !forest && !yata && sim.p.some(p => p.kit === 'ouka'); // 絶の刀を持つ者がいる戦場は、最初から桜の森
+  WORLD.g += ((forest && st < 2 ? 1 : 0) - WORLD.g) * 0.05; WORLD.n += ((sim.sd || lastBout() ? 1 : 0) - WORLD.n) * 0.04; // 互いに後なし・サドンデスで夜の森
   WORLD.y += ((yata && st < 2 ? 1 : 0) - WORLD.y) * 0.05; const eBuf = sim.p.some(p => p.kit === 'yata' && p.ebuf > 0); // 復円の後の強化の間も皆既の闇（2026-11-28 ユーザー指定）
   WORLD.e += ((sim.sd || lastBout() || eBuf ? 1 : 0) - WORLD.e) * 0.04;
   WORLD.b += ((zetsu || st >= 2 ? 1 : 0) - WORLD.b) * 0.06; WORLD.f += ((st >= 3 ? 1 : 0) - WORLD.f) * 0.05;
   WORLD.k += ((zetsu ? 1 : 0) - WORLD.k) * 0.05; WORLD.m += ((st >= 2 ? 1 : 0) - WORLD.m) * 0.05;
   if (FX.finish && FX.finish.zetsu) { WORLD.k = 1; WORLD.m = Math.min(1, WORLD.m + 0.05); }
+}
+/* ---------- 市販の木刀の世界（2026-12-04）----------
+   一閃の buildForestBG と同じ森: 昼は霧の緑と木漏れ日、互いに後なし・サドンデスでは夜に沈み、白い月と蛍の光。奥行き（視差）はなし */
+const FTREES = []; (function(){ let s = 9292; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (const far of [1, 0]) { const n = far ? 11 : 8; for (let k = 0; k < n; k++) { const blobs = []; for (let j = 0; j < (far ? 5 : 7); j++) blobs.push([(r() - 0.5) * 1.3, 0.62 + r() * 0.38, 0.22 + r() * 0.2, 0.14 + r() * 0.12, (r() - 0.5) * 0.6]);
+    FTREES.push({ far, x: -60 + (k + 0.5) * 1720 / n + (r() - 0.5) * 1720 / n * 0.6, h: far ? 640 : 560 + r() * 80, w: far ? 130 : 190 + r() * 50, lean: (r() - 0.5) * 14, blobs }); } } })();
+function drawKomorebi(x, y, r, t){
+  cx.save(); cx.globalCompositeOperation = 'lighter';
+  const g = cx.createRadialGradient(x, y, 0, x, y, r * 2.8); g.addColorStop(0, 'rgba(240,248,214,.5)'); g.addColorStop(0.3, 'rgba(186,218,146,.2)'); g.addColorStop(1, 'rgba(110,160,80,0)');
+  cx.fillStyle = g; cx.fillRect(x - r * 2.8, y - r * 2.8, r * 5.6, r * 5.6);
+  for (let i = 0; i < 6; i++) { const a = 1.9 + i * 0.085 + Math.sin(t * 0.25 + i) * 0.012, w = r * (0.07 + 0.05 * ((i * 7) % 3)), L = r * 10, al = Math.max(0.015, 0.05 + 0.03 * Math.sin(t * 0.55 + i * 1.7));
+    cx.save(); cx.translate(x, y); cx.rotate(a); cx.fillStyle = `rgba(226,240,190,${al})`; cx.beginPath(); cx.moveTo(0, -w * 0.25); cx.lineTo(L, -w); cx.lineTo(L, w); cx.lineTo(0, w * 0.25); cx.closePath(); cx.fill(); cx.restore(); }
+  cx.restore();
+  cx.fillStyle = 'rgba(246,250,232,.92)'; cx.beginPath(); cx.arc(x, y, r * 0.4, 0, Math.PI * 2); cx.fill();
+}
+function drawForestWorld(fr){
+  const G = WORLD.g, n = WORLD.n; if (G < 0.01) return;
+  const gy = wy(0), z = cam.z, mx = W * 0.7, my = H * 0.2, t = fr / 60;
+  for (const [night, al] of [[0, G * (1 - n)], [1, G * n]]) { if (al < 0.01) continue;
+    cx.globalAlpha = al;
+    const g = cx.createLinearGradient(0, 0, 0, gy);
+    if (night) { g.addColorStop(0, '#010301'); g.addColorStop(0.55, '#08140a'); g.addColorStop(1, '#173019'); } else { g.addColorStop(0, '#e4ecd4'); g.addColorStop(0.55, '#b9cc9c'); g.addColorStop(1, '#7f9c63'); }
+    cx.fillStyle = g; cx.fillRect(0, 0, W, gy + 2);
+    if (night) { const R = Math.min(W, H) * 0.09, mg = cx.createRadialGradient(mx, my, R * 0.8, mx, my, R * 3); mg.addColorStop(0, 'rgba(220,240,200,.22)'); mg.addColorStop(1, 'rgba(220,240,200,0)'); cx.fillStyle = mg; cx.fillRect(0, 0, W, gy);
+      cx.fillStyle = '#e9f0dc'; cx.beginPath(); cx.arc(mx, my, R, 0, Math.PI * 2); cx.fill(); }
+    else { const a0 = cx.globalAlpha; drawKomorebi(mx, my, Math.min(W, H) * 0.12, t); cx.globalAlpha = a0; }
+    for (const tr of FTREES) { const x = wx(tr.x), h = tr.h * z, w = tr.w * z; if (x < -w * 1.2 || x > W + w * 1.2) continue;
+      const trunk = night ? (tr.far ? '#0b170c' : '#020502') : (tr.far ? 'rgba(70,96,56,.55)' : '#2c3a22');
+      const leaf = night ? (tr.far ? ['#0c1a0d'] : ['#04090a', '#0a160b', '#102414']) : (tr.far ? ['rgba(96,130,74,.5)'] : ['#3c5a2c', '#4e7238', '#5f8644', '#2f4a24']);
+      const sway = Math.sin(fr * 0.01 + tr.x) * 3 * z;
+      cx.strokeStyle = trunk; cx.lineCap = 'round'; cx.lineWidth = (tr.far ? 7 : 13) * z; cx.beginPath(); cx.moveTo(x, gy + 2); cx.lineTo(x + tr.lean * z, gy - h * 0.95); cx.stroke();
+      if (!tr.far) { cx.lineWidth = 4.5 * z; cx.beginPath(); cx.moveTo(x, gy - h * 0.55); cx.lineTo(x - w * 0.45, gy - h * 0.72); cx.moveTo(x, gy - h * 0.62); cx.lineTo(x + w * 0.5, gy - h * 0.8); cx.stroke(); }
+      tr.blobs.forEach(([bx, by, rx, ry, rot], j) => { cx.fillStyle = leaf[j % leaf.length]; cx.beginPath(); cx.ellipse(x + sway + bx * w, gy - h * by, w * rx, w * ry, rot, 0, Math.PI * 2); cx.fill(); });
+    }
+    if (!night) { cx.save(); cx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const x0 = W * (0.45 + i * 0.12); cx.fillStyle = 'rgba(236,246,210,.07)'; cx.beginPath(); cx.moveTo(x0, 0); cx.lineTo(x0 + W * 0.03, 0); cx.lineTo(x0 - W * 0.12, gy); cx.lineTo(x0 - W * 0.2, gy); cx.closePath(); cx.fill(); } cx.restore(); }
+    else for (let i = 0; i < 40; i++) { // 蛍: ゆっくり漂って明滅する
+      const x = ((i * 0.6180339 + Math.sin(t * 0.13 + i) * 0.02) % 1) * W, y = gy * (0.35 + ((i * 0.381966) % 1) * 0.62) + Math.sin(t * 0.4 + i * 2.1) * 8, r = Math.min(W, H) * (0.0018 + (i % 5) * 0.0007), a = 0.45 + 0.3 * Math.sin(t * 1.3 + i * 1.7);
+      const fg = cx.createRadialGradient(x, y, 0, x, y, r * 5); fg.addColorStop(0, `rgba(210,240,170,${a})`); fg.addColorStop(1, 'rgba(210,240,170,0)'); cx.fillStyle = fg; cx.fillRect(x - r * 5, y - r * 5, r * 10, r * 10); }
+  }
+  cx.globalAlpha = 1;
 }
 function drawSakuraWorld(fr){
   const b = WORLD.b, f = WORLD.f; if (b < 0.01) return;
@@ -1691,11 +1745,11 @@ function setupMenu(){
   $('ed_reset').onclick = () => { BLAY = null; for (const v of VIEWS) layoutPad(v.pad, v.w, v.h); };
   $('ed_ok').onclick = () => endEdit(true); $('ed_cancel').onclick = () => endEdit(false);
   const KOPT = SNAP.owned.map(k => [k.id, k.mei + '〔' + k.tier + '〕' + (k.id === 'ouka' ? '　花嵐・天桜・植樹' : k.id === 'yata' ? '　羽跳・初虧/食甚/復円・八咫烏' : '')]);
-  for (const [id, i] of [['kt0', 0], ['kt1', 1], ['a_kit', 0]]) { const el = $(id);
-    const opts = KOPT.slice();
-    opts.forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; el.appendChild(o); });
-    el.value = KITS[i]; el.onchange = () => { KITS[i] = el.value; saveKits(); ['kt0', 'kt1', 'a_kit'].forEach((q, j) => { $(q).value = KITS[j === 2 ? 0 : j]; }); el.blur();
-      if (id === 'a_kit' && GAME.mode === 'train') startMode('train'); }; }
+  const nameOf = id => { const k = SNAP.owned.find(q => q.id === id) || SNAP.owned[0]; return k.mei + '〔' + k.tier + '〕'; };
+  $('kt0').textContent = '朱 ' + nameOf(LOCK[0]); $('kt1').textContent = '藍 ' + nameOf(LOCK[1]); // CPU戦・二人対戦はロッカーの刀（ここでは見せるだけ）
+  { const el = $('a_kit'); // 稽古の刀: 稽古の中だけで替える
+    KOPT.forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; el.appendChild(o); });
+    el.value = TRAIN; el.onchange = () => { TRAIN = el.value; saveTrain(); el.blur(); if (GAME.mode === 'train') startMode('train'); }; }
 }
 
 /* ---------- ネット対戦（フレンドと1対1・二本先取） ----------
@@ -1892,6 +1946,6 @@ setTimeout(() => { const N = window.IssenNet; if (!N || !N.configured || !N.conf
 
 const DBG = { pause: false };
 window.__action = { onlineStart, onlineEnd, get ON(){ return ON; },
-  myKat(){ const k = SNAP.owned.find(q => q.id === KITS[0]) || SNAP.owned[0]; return { id: k.id, mei: k.mei, tier: k.tier, kit: kitOf(k.id, 'online'), dashRoll: !!OPT.dashRoll }; }, step: () => stepOnce(), get sim(){ return sim; }, GAME, startMode, CPU, FX, OPT, resetRound, DBG, recordTrail, draw, cam, get W(){ return W; }, get GROUND(){ return GROUND; } };
+  myKat(){ const k = SNAP.owned.find(q => q.id === LOCK[0]) || SNAP.owned[0]; return { id: k.id, mei: k.mei, tier: k.tier, kit: kitOf(k.id, 'online'), dashRoll: !!OPT.dashRoll }; }, step: () => stepOnce(), get sim(){ return sim; }, GAME, startMode, CPU, FX, OPT, resetRound, DBG, recordTrail, draw, cam, get W(){ return W; }, get GROUND(){ return GROUND; } };
 requestAnimationFrame(t => { lastT = t; requestAnimationFrame(tick); });
 })();

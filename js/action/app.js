@@ -674,6 +674,9 @@ function drawFighter(p, fr){
     c.save(); c.translate(hnx, hny); c.rotate(sa); c.scale(k * KIMG_W / 300, k * KIMG_H / 36);
     if (lk.t === '幻' || lk.t === '絶') { c.shadowColor = (lk.s && lk.s.glow) || 'rgba(255,255,255,.8)'; c.shadowBlur = 6; }
     c.drawImage(kc, -KTSUBA * 300 / KIMG_W, -18); c.restore();
+  } else if (P.sheath && lookOf((GAME.kats || [])[p.i]).ns && katCanvas((GAME.kats || [])[p.i])) { // 市販の木刀: 鞘は透明なフィルムなので、納めた木刀が腰に透けて見える（柄を前に、刃を後ろへ）
+    const kn = katCanvas((GAME.kats || [])[p.i]), k = 82 / (KIMG_W - KTSUBA), an = Math.atan2(-14, -38);
+    c.save(); c.translate(hx + 10, hy + 8); c.rotate(an); c.scale(k * KIMG_W / 300, -k * KIMG_H / 36); c.drawImage(kn, -KTSUBA * 300 / KIMG_W, -18); c.restore();
   } else if (!P.sheath) {
     c.strokeStyle = '#2b2520'; c.lineWidth = 5; c.beginPath(); c.moveTo(hnx - Math.cos(sa) * 12, hny - Math.sin(sa) * 12); c.lineTo(hnx, hny); c.stroke();
     c.strokeStyle = '#c9a54a'; c.lineWidth = 3; c.beginPath(); c.moveTo(hnx + Math.cos(sa + 1.57) * 5, hny + Math.sin(sa + 1.57) * 5); c.lineTo(hnx - Math.cos(sa + 1.57) * 5, hny - Math.sin(sa + 1.57) * 5); c.stroke();

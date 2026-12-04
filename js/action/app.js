@@ -290,10 +290,10 @@ try { const k = JSON.parse(localStorage.getItem('issen-action-kit2') || 'null');
 function saveKits(){ try { localStorage.setItem('issen-action-kit2', JSON.stringify(KITS)); } catch (e) {} }
 /* イベント「八咫降臨」のボス（?m=boss&t=並〜絶）。lv = CPU の強さ、hp = 体力の倍率、kit = 技 */
 const BOSS = {
-  '並': { name: '烏の雑兵', cos: 'jingasa', lv: 0.2, hp: 1.0, kat: 'mumei' },
-  '上': { name: '烏天狗', cos: 'k_tengu', lv: 0.45, hp: 1.15, kat: null },
-  '極': { name: '黒羽の山伏', cos: 'yamabushi', lv: 0.7, hp: 1.3, kat: null },
-  '幻': { name: '夜烏', cos: 'yogarasu', lv: 0.9, hp: 1.5, kat: null },
+  '並': { name: '烏の雑兵', cos: 'jingasa', lv: 0.2, hp: 1.0, kat: 'yata' },
+  '上': { name: '烏天狗', cos: 'k_tengu', lv: 0.45, hp: 1.15, kat: 'yata' },
+  '極': { name: '黒羽の山伏', cos: 'yamabushi', lv: 0.7, hp: 1.3, kat: 'yata' },
+  '幻': { name: '夜烏', cos: 'yogarasu', lv: 0.9, hp: 1.5, kat: 'yata' },
   '絶': { name: '八咫', cos: 'yata_kan', lv: 1.0, hp: 1.0, kat: 'yata', kit: 'yata' }
 };
 const bossTier = () => { const t = decodeURIComponent((location.search.match(/[?&]t=([^&]+)/) || [])[1] || ''); return BOSS[t] ? t : '並'; };
@@ -627,13 +627,26 @@ function slashLook(id){
   const c = rgb(s.col), dark = (c[0] + c[1] + c[2]) / 3 < 90;
   return (s._c = { c, dark, glow: s.glow || null, rainbow: !!s.rainbow, double: !!s.double, feathers: !!s.feathers });
 }
+const SPRITES = [];
+function fighterSprite(i, w, h){ // 姿を描く裏の canvas（姿のまわりの大きさだけ、二人分）
+  let s = SPRITES[i];
+  if (!s) { const cv = document.createElement('canvas'); s = SPRITES[i] = { cv, x: cv.getContext('2d') }; }
+  if (s.cv.width < w || s.cv.height < h) { s.cv.width = Math.max(s.cv.width, w); s.cv.height = Math.max(s.cv.height, h); }
+  return s;
+}
 function drawFighter(p, fr){
   const P = pose(p, fr), col = COL[p.i], INK = WORLD.y * Math.max(WORLD.e, WORLD.tot) > 0.5 ? '#e6e6ec' : INK0; // 皆既の闇では白い墨で描いて見やすく
   const sx = wx(p.x / FP), sy = wy(p.y / FP), z = cam.z;
-  const c = cx;
+  const glow = WORLD.f > 0.3 ? [`rgba(255,214,224,${0.8 * WORLD.f})`, 8] : WORLD.y * Math.max(WORLD.e, WORLD.tot) > 0.3 ? ['rgba(255,255,255,.9)', 10] : null; // 皆既の闇・落花の夜でも姿が見えるように縁を光らせる
+  // 衣装を着ていて縁を光らせるときは、線や布の一枚ごとにぼかすと重い（カクつく）。別の canvas に描いて、最後に一度だけぼかして重ねる
+  const M = cx.getTransform(), BB = glow && (GAME.cos || [])[p.i] ? (() => { const o = M.transformPoint(new DOMPoint(sx, sy)), R = 175 * z * Math.hypot(M.a, M.b);
+    const x0 = Math.floor(o.x - R), y0 = Math.floor(o.y - R * 1.4); return { x0, y0, w: Math.ceil(R * 2), h: Math.ceil(R * 2) }; })() : null;
+  const SPR = BB ? fighterSprite(p.i, BB.w, BB.h) : null;
+  const c = SPR ? SPR.x : cx;
+  if (SPR) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, BB.w, BB.h); c.translate(-BB.x0, -BB.y0); c.transform(M.a, M.b, M.c, M.d, M.e, M.f); }
   c.save(); c.translate(sx, sy); c.scale(z * p.face * MIR, -z);
-  c.globalAlpha = P.alpha;
-  if (WORLD.f > 0.3) { c.shadowColor = `rgba(255,214,224,${0.8 * WORLD.f})`; c.shadowBlur = 8; } else if (WORLD.y * Math.max(WORLD.e, WORLD.tot) > 0.3) { c.shadowColor = 'rgba(255,255,255,.9)'; c.shadowBlur = 10; } // 皆既の闇でも姿が見えるように // 落花の夜でも姿が見えるように縁を光らせる
+  if (!SPR) c.globalAlpha = P.alpha;
+  if (glow && !SPR) { c.shadowColor = glow[0]; c.shadowBlur = glow[1]; }
   if (P.rot) { c.translate(0, P.hip); c.rotate(rad(P.rot)); c.translate(0, -P.hip); }
   const hx = 0, hy = P.hip;
   const shx = hx + Math.sin(rad(P.lean)) * 44, shy = hy + Math.cos(rad(P.lean)) * 44;
@@ -685,6 +698,10 @@ function drawFighter(p, fr){
     c.strokeStyle = 'rgba(20,21,18,.55)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(hnx, hny); c.lineTo(tipx, tipy); c.stroke();
   }
   c.restore();
+  if (SPR) { // 姿のまわりだけを、一度のぼかしで重ねる
+    cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = P.alpha; cx.shadowColor = glow[0]; cx.shadowBlur = glow[1];
+    cx.drawImage(SPR.cv, 0, 0, BB.w, BB.h, BB.x0, BB.y0, BB.w, BB.h); cx.restore();
+  }
   // 刀の先（軌跡用）を世界の座標で返す
   const toW = (lx, ly) => {
     let x = lx, y = ly;

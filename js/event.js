@@ -65,12 +65,16 @@ function render(){
   // ショップ
   $('e_items').innerHTML = S.items.map(i => {
     const done = i.lim != null && i.n >= i.lim, short = S.feathers < i.price;
+    if (i.lock === 'all') // 限定の一振り: 並〜絶のボスを全部倒すまで、名前も姿も見せない
+      return `<div class="item lock"><span class="ico hide">？</span><div class="it"><span class="tg" style="--tc:#8a8578">？</span><b>？？？</b><small>並〜絶のボスを全部倒すと現れる</small></div>
+        <button type="button" disabled>未解放</button></div>`;
+    const lockB = i.lock ? S.bosses.find(b => b.tier === i.lock) : null; // 衣装: それを着ているボスを倒すと替えられる
     const left = i.lim != null && i.lim > 1 ? `<small>あと${Math.max(0, i.lim - i.n)}回</small>` : '';
     const KIMG = { bokuto: 'assets/katana_bokuto.png' }; // 絵のある刀は絵で見せる（刃が上）
     const art = i.kind === 'costume' ? `<canvas class="fig" data-cos="${esc(i.arg)}" width="120" height="150"></canvas>` : i.kind === 'katana' && KIMG[i.arg] ? `<span class="ico katana img"><img src="${KIMG[i.arg]}" alt=""></span>` : `<span class="ico ${esc(i.kind)}">${{ katana: '刀', title: '名', coins: '銭', steel: '鋼' }[i.kind] || ''}</span>`;
     const tier = i.kind === 'costume' && CO.LIST[i.arg] ? CO.LIST[i.arg].tier : i.kind === 'katana' ? (KIMG[i.arg] ? '絶' : '限') : '';
-    return `<div class="item${done ? ' done' : ''}${!i.ready ? ' wait' : ''}">${art}<div class="it">${tier ? `<span class="tg" style="--tc:${TIERC[tier] || '#c9a54a'}">${tier}</span>` : ''}<b>${esc(i.name)}</b><small>${esc(i.note)}</small>${left}</div>
-      <button type="button" data-buy="${esc(i.id)}" ${done || !i.ready || short ? 'disabled' : ''}>${!i.ready ? '準備中' : done ? '替えた' : `<span class="fe"></span>${i.price}`}</button></div>`;
+    return `<div class="item${done ? ' done' : ''}${!i.ready ? ' wait' : ''}${i.lock ? ' lock' : ''}">${art}<div class="it">${tier ? `<span class="tg" style="--tc:${TIERC[tier] || '#c9a54a'}">${tier}</span>` : ''}<b>${esc(i.name)}</b><small>${lockB ? `${esc(lockB.tier)}の${esc(lockB.name)}を倒すと替えられる` : esc(i.note)}</small>${left}</div>
+      <button type="button" data-buy="${esc(i.id)}" ${done || !i.ready || short || i.lock ? 'disabled' : ''}>${!i.ready ? '準備中' : done ? '替えた' : i.lock ? '未解放' : `<span class="fe"></span>${i.price}`}</button></div>`;
   }).join('');
   const owned = S.costumes.owned || [], wear = S.costumes.wear;
   $('e_wear').innerHTML = `<button type="button" data-wear="" class="${!wear ? 'on' : ''}"><canvas class="fig" data-cos="" width="90" height="112"></canvas><span>着ない</span></button>` +
@@ -119,9 +123,7 @@ function drawFigs(){
     c.clearRect(0, 0, w, h);
     const g = c.createRadialGradient(w / 2, h * 0.55, 4, w / 2, h * 0.55, w * 0.7); g.addColorStop(0, boss ? 'rgba(239,232,214,.22)' : 'rgba(239,232,214,.16)'); g.addColorStop(1, 'rgba(239,232,214,0)');
     c.fillStyle = g; c.fillRect(0, 0, w, h);
-    c.save(); c.shadowColor = 'rgba(255,255,255,.55)'; c.shadowBlur = 5;
-    CO.figure(c, w * 0.42, h * 0.92, h / 150 * 1.05, cv.dataset.cos || null, 0, '#0e0d10');
-    c.restore();
+    CO.figureGlow(c, w * 0.42, h * 0.92, h / 150 * 1.05, cv.dataset.cos || null, 0, '#0e0d10', null, 'rgba(255,255,255,.55)', 5);
   });
 }
 
@@ -285,8 +287,7 @@ const MG = (function(){
     c.beginPath(); c.arc(g.cx, g.cy, g.R, 0, Math.PI * 2); c.stroke(); c.restore();
     // 剣士
     const wear = S && S.costumes ? S.costumes.wear : null;
-    c.save(); c.shadowColor = 'rgba(255,255,255,.7)'; c.shadowBlur = 8;
-    const ps = pose(t); CO.figure(c, g.cx - 12 * g.s * (ps.flip || 1), g.gy, g.s, wear, t / 16, '#0e0d10', ps); c.restore();
+    const ps = pose(t); CO.figureGlow(c, g.cx - 12 * g.s * (ps.flip || 1), g.gy, g.s, wear, t / 16, '#0e0d10', ps, 'rgba(255,255,255,.7)', 8);
     // 羽と烏
     for (const o of G.objs) {
       if (o.k === 'f') { let [x, y] = fpos(o); let al = 1;

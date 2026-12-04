@@ -139,8 +139,8 @@ insert into public.event_items (event, id, kind, arg, amount, price, lim, ready,
   ('yata', 'katana',     'katana',  'bokuto',      1, 800, 1,    true,  '市販の木刀',    '絶の一振り。鞘はない', 1),
   ('yata', 'c_jingasa',  'costume', 'jingasa',     1,  50, 1,    true,  '藍の野良着',     '並の装束', 10),
   ('yata', 'c_tengu',    'costume', 'k_tengu',     1, 100, 1,    true,  '鈍色の袴',       '上の装束', 11),
-  ('yata', 'c_yamabushi','costume', 'yamabushi',   1, 200, 1,    true,  '柿渋の裁着袴',   '極の装束', 12),
-  ('yata', 'c_yogarasu', 'costume', 'yogarasu',    1, 400, 1,    true,  '深緑の十徳',         '幻の装束', 13),
+  ('yata', 'c_yamabushi','costume', 'yamabushi',   1, 200, 1,    true,  '縞の羽織袴',     '極の装束', 12),
+  ('yata', 'c_yogarasu', 'costume', 'yogarasu',    1, 400, 1,    true,  '煤竹の道中合羽', '幻の装束', 13),
   ('yata', 'c_yata',     'costume', 'yata_kan',    1, 800, 1,    true,  '鉄紺の着流し',     '絶の装束', 14),
   ('yata', 't_kourin',   'title',   'ev_kourin',   1, 100, 1,    true,  '二つ名「八咫降臨」', '', 20),
   ('yata', 't_karasu',   'title',   'ev_karasu',   1, 200, 1,    true,  '二つ名「烏を討つ者」', '', 21),
@@ -219,6 +219,16 @@ $$;
 
 -- ---------- ゲームから呼ぶ処理 ----------
 -- イベントの様子。見えない人には { visible: false } だけ返す（タイトルで札を出すか決めるのに使う）
+-- 2026-12-04 品のアンロック（神様も同じ）: 衣装はその衣装を着たボスを倒すと、限定の一振りは並〜絶のボスを全部倒すと替えられる。
+-- まだなら、衣装はそのボスの難易度、一振りは 'all' を返す（一振りは名前も姿も見せない）。替えられるなら null
+create or replace function public.event_item_lock(i public.event_items, w public.event_wallet) returns text
+language sql stable set search_path = '' as $$
+  select case
+    when i.kind = 'costume' then (select b.tier from public.event_bosses b where b.event = i.event and b.costume = i.arg and coalesce((w.boss ->> b.tier)::int, 0) = 0 order by b.ord limit 1)
+    when i.kind = 'katana' then (select 'all' where exists (select 1 from public.event_bosses b where b.event = i.event and coalesce((w.boss ->> b.tier)::int, 0) = 0))
+  end
+$$;
+
 create or replace function public.event_state(p_ev text default 'yata') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); e public.events; w public.event_wallet; g boolean; paid int := 0; today date := (now() at time zone 'Asia/Tokyo')::date;
@@ -249,9 +259,10 @@ begin
     'mini_left', case when e.mini_day <= 0 then null when w.mini_date = today then greatest(e.mini_day - w.mini_n, 0) else e.mini_day end, -- null = 制限なし
     'bosses', (select coalesce(jsonb_agg(jsonb_build_object('tier', b.tier, 'name', b.name, 'costume', b.costume, 'first', b.first_f, 'again', b.again_f) order by b.ord), '[]')
                from public.event_bosses b where b.event = p_ev),
-    'items', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'kind', i.kind, 'arg', i.arg, 'amount', i.amount, 'price', i.price, 'lim', i.lim, 'ready', i.ready,
-                                                           'name', i.name, 'note', i.note, 'n', coalesce((w.bought ->> i.id)::int, 0)) order by i.ord, i.id), '[]')
-              from public.event_items i where i.event = p_ev),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'kind', i.kind, 'arg', case when l.lk = 'all' then null else i.arg end, 'amount', i.amount, 'price', i.price, 'lim', i.lim, 'ready', i.ready,
+                                                           'name', case when l.lk = 'all' then null else i.name end, 'note', case when l.lk = 'all' then '' else i.note end,
+                                                           'lock', l.lk, 'n', coalesce((w.bought ->> i.id)::int, 0)) order by i.ord, i.id), '[]')
+              from public.event_items i cross join lateral (select public.event_item_lock(i, w) as lk) l where i.event = p_ev),
     'costumes', jsonb_build_object(
       'owned', case when g then (select coalesce(jsonb_agg(c.id order by c.ord), '[]') from public.costume_catalog c) else to_jsonb(coalesce(co.owned, '{}')) end,
       'wear', co.wear,
@@ -327,6 +338,7 @@ begin
   if not found then raise exception 'その品はありません'; end if;
   if not i.ready then raise exception 'その品はまだ準備中です'; end if;
   w := public.event_lock(p_ev);
+  if public.event_item_lock(i, w) is not null then raise exception 'まだ替えられません。ボスを倒すと替えられるようになります'; end if;
   k := coalesce((w.bought ->> p_item)::int, 0);
   if i.lim is not null and k >= i.lim then raise exception 'その品はもう替えられません'; end if;
   if w.feathers < i.price then raise exception '羽が足りません'; end if;
@@ -395,6 +407,7 @@ $$;
 
 -- ---------- 呼べる処理 ----------
 revoke all on function public.event_prep_for(public.events, uuid) from public, anon, authenticated;
+revoke all on function public.event_item_lock(public.event_items, public.event_wallet) from public, anon, authenticated;
 revoke all on function public.event_live(public.events), public.event_get(text), public.event_lock(text), public.event_add(text, int), public.event_settle(text) from public, anon, authenticated;
 revoke all on function public.event_state(text), public.event_mini(text, int), public.event_boss(text, text), public.event_win(text), public.event_buy(text, text),
   public.set_costume(text), public.costumes_of(uuid[]), public.god_event_set(text, boolean, timestamptz, timestamptz), public.god_event_feathers(text, int, boolean) from public, anon;

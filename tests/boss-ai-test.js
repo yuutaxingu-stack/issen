@@ -154,14 +154,14 @@ B.T.poke = true;
   f(200, 'idle', null, 0); f(201, 'hit', null, 0);
   ok(r1 === 0.5 && r2 === 0.25 && ai.haneRate === 0.25, `⑥ 潰された→${r1}、ガード後に反撃された→${r2}、関係ない被弾→${ai.haneRate}`);
 }
-// ⑦ 弱斬りをガードされたら二段目で止める。三段目で削り切れるときだけ三段目
+// ⑦ 弱斬りをガードされたら二段目で止める。三段目で削り切れるときだけ三段目（最後の10Fに出た一段目は、二段目が間に合わないので数えない）
 B.T.hane = false;
-for (const gd0 of [10000, 1600]) {
+for (const gd0 of [A.GD_MAX, 1600]) {
   const st = { jab1: 0, jab2: 0, jab3: 0, brk: 0, bad: 0 };
   for (let n = 0; n < 10; n++) { const s = sim(700, 800), ai = new B.ZetsuAI(1, rnd); s.p[0].gd = gd0;
     for (let k = 0; k < 300; k++) { const g = s.p[0].gd, gs = s.p[0].st; s.step([I({ G: 1 }), ai.input(s)]);
-      for (const e of s.ev) { if (e.t === 'start' && e.p === 1 && st[e.mv] !== undefined) { st[e.mv]++; if (e.mv === 'jab3' && gs !== 'stun' && g > A.MV.jab3.gd) st.bad++; } if (e.t === 'break' && e.by === 1) st.brk++; } s.ev = []; } }
-  if (gd0 === 10000) ok(st.jab2 >= 20 && st.jab2 >= st.jab1 * 0.9 && st.bad === 0, `⑦ ガードされた弱斬り: 一段目${st.jab1}・二段目${st.jab2}・削り切れないのに三段目${st.bad}`);
+      for (const e of s.ev) { if (e.t === 'start' && e.p === 1 && st[e.mv] !== undefined && !(e.mv === 'jab1' && k >= 290)) { st[e.mv]++; if (e.mv === 'jab3' && gs !== 'stun' && g > A.MV.jab3.gd) st.bad++; } if (e.t === 'break' && e.by === 1) st.brk++; } s.ev = []; } }
+  if (gd0 === A.GD_MAX) ok(st.jab2 >= 20 && st.jab2 >= st.jab1 * 0.9 && st.bad === 0, `⑦ ガードされた弱斬り: 一段目${st.jab1}・二段目${st.jab2}・削り切れないのに三段目${st.bad}`);
   else ok(st.brk >= 5 && st.bad === 0, `⑦ 三段目で削り切れるなら撃つ: ガードを割った ${st.brk}回`);
 }
 B.T.hane = true;

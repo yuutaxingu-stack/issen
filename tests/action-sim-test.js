@@ -23,7 +23,7 @@ function drain(s){ const e = s.ev; s.ev = []; return e; }
 { const s = simM(60); s.p[1].gd = 500; run(s, 2, null, () => I({ G: 1 })); run(s, 1, () => I({ A: 1 }), () => I({ G: 1 })); run(s, 30, null, () => I({ G: 1 }));
   ok(s.p[1].st === 'stun', 'ガードが割れて気絶');
   const hp0 = s.p[1].hp; run(s, 1, () => I({ G: 1 })); run(s, 40); ok(!s.result && hp0 - s.p[1].hp === 2000 && s.p[1].st !== 'stun', '気絶中の居合は20ダメージで気絶が解ける（一本ではない） ' + (hp0 - s.p[1].hp) + ' ' + s.p[1].st);
-  run(s, 200); ok(s.p[1].gd === A.C.stunRecoverGd, '居合で気絶が解けてもガードは半分から、自然には回復しない ' + s.p[1].gd); }
+  run(s, 200); ok(s.p[1].gd === A.GD_MAX, '居合で気絶が解けてもガードは満タンに戻る ' + s.p[1].gd); }
 // 5) 連撃で体力を削りきる
 { const s = simM(60); s.p[1].hp = 200; let k = 0; run(s, 1, () => I({ A: 1 })); run(s, 30); ok(s.result && s.result.how === 'ko', '体力0で斬り伏せ ' + (s.result && s.result.name)); }
 // 6) 弱斬りの連撃が三段まで出る
@@ -347,6 +347,19 @@ for (const [kit, mv] of [['ouka', 'hana'], ['common', 'shot']]) { const run1 = g
   }
   ok(adv[0] > adv[1] && adv[1] > 0, `羽跳のガード: 近いほど守った側が有利（至近 +${adv[0]}F、遠く +${adv[1]}F）`);
 }
+// ガードの仕様（2026-12-03 ユーザー）: 耐久は前の40%、0から8秒で満タンまで回復、守り続けると7秒で割れる、気絶明けは満タン
+ok(A.GD_MAX === 4000, 'ガードの耐久は前（10000）の40% = ' + A.GD_MAX);
+{ const s = sim(400); let n = 0, brk = null;
+  while (n < 600 && !brk) { s.step([I(), I({ G: 1 })]); n++; brk = drain(s).find(e => e.t === 'break' && e.p === 1); }
+  ok(brk && n === 420 && s.p[1].st === 'stun', '満タンから守り続けると7秒（420F）で割れて気絶 ' + n + 'F');
+  run(s, A.C.stunF + 20); ok(s.p[1].st !== 'stun' && s.p[1].gd === A.GD_MAX, '気絶から戻るとガードは満タン ' + s.p[1].gd); }
+{ const s = sim(400); s.p[1].gd = 0; run(s, A.C.gdRegenDelay);
+  ok(s.p[1].gd === 0, '守を離して1秒は回復しない ' + s.p[1].gd);
+  run(s, 240); ok(s.p[1].gd === A.GD_MAX / 2, '4秒で半分 ' + s.p[1].gd);
+  run(s, 239); ok(s.p[1].gd === A.GD_MAX - 9, '回復が始まって8秒の1F前はまだ満タンでない ' + s.p[1].gd);
+  run(s, 1); ok(s.p[1].gd === A.GD_MAX, '回復が始まって8秒（480F）で満タン ' + s.p[1].gd); }
+{ const s = sim(400); run(s, 210, null, () => I({ G: 1 })); const g = s.p[1].gd; run(s, 30); const g2 = s.p[1].gd;
+  ok(g <= A.GD_MAX / 2 + 10 && g2 === g, '3.5秒守ると約半分、離した直後は減りも回復もしない ' + g + '→' + g2); }
 
 // 2026-11-28 居合がなくなった後の決着名: 一閃・紙一重・流転・疾風
 { const fin = (o) => { const s = new A.Sim({ toWin: 2 }); s.p[0].x = 600 * A.FP; s.p[1].x = 700 * A.FP; if (o.last) s.wins = [1, 1];
@@ -365,6 +378,7 @@ for (const [kit, mv] of [['ouka', 'hana'], ['common', 'shot']]) { const run1 = g
     const s = new A.Sim({ toWin: 2 }); const a = s.p[0], b = s.p[1]; b.x = x1 * A.FP; a.x = (x1 - d) * A.FP; a.face = Math.sign(d); b.face = -a.face; b.st = 'stun'; b.stun = 90; b.gd = 0;
     const hp = b.hp, bx = b.x; let swapped = false; s.step([I({ G: 1 }), I()]); for (let k = 0; k < 30; k++) { s.step([I(), I()]); if (Math.sign(b.x - a.x) !== a.face) swapped = true; }
     r.push((hp - b.hp === 2000 && !swapped && b.st === 'down' && Math.abs(b.x - bx) < 2 * A.FP) ? 'o' : 'x(' + (hp - b.hp) + ',' + swapped + ',' + b.st + ')'); }
+
   ok(r.every(v => v === 'o'), '居合は中央・遠め・画面端でも当たり、入れ替わらず、相手はその場でダウン ' + r.join(' ')); }
 // 羽跳がカウンターに当たったら、跳んだ側は抜けずに手前で止まり、カウンターの反撃が当たる
 { const r = [];

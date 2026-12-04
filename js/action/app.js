@@ -429,7 +429,7 @@ function onEvent(e){
     burst(wx, wy, 26, '#dfe9ff', 7, true); burst(wx, wy, 12, COL[e.by].main, 5);
     FX.shake = 12; FX.flash = 6;
     FX.texts.push({ s: '崩', x: wx, y: wy + 90, t: 0, life: 90, seal: true, c: e.by });
-    FX.last = { kind: 'ガードが割れた', mv: e.mv, adv: null };
+    FX.last = { kind: e.held ? 'ガードが割れた（守り続けた）' : 'ガードが割れた', mv: e.mv, adv: null };
   } else if (e.t === 'wall') { burst(wx, wy + 40, 10, '#6b6a55', 4); FX.shake = 6; }
   else if (e.t === 'down' || e.t === 'tech') { burst(wx, 6, 8, '#8d8a75', 3); if (e.t === 'tech') FX.texts.push({ s: '受け身', x: wx, y: 140, t: 0, life: 40, small: true }); }
   else if (e.t === 'counter') { burst(wx, wy, 16, '#fff6dc', 6, true); FX.shake = 8; FX.flash = 5; FX.texts.push({ s: '返し', x: wx, y: wy + 80, t: 0, life: 50, seal: true, c: e.p }); FX.last = { kind: 'カウンター成立', mv: 'ctrHit', adv: null }; }
@@ -1321,7 +1321,7 @@ function drawHud(){
     if (GAME.mode === 'vs' || GAME.mode === 'online') nm += '　' + '●'.repeat(sim.wins[i]) + '○'.repeat(Math.max(0, 2 - sim.wins[i]));
     cx.fillText(nm, right ? W - m : m, top + 12);
     bar(x, top + 20, bw, 12, p.hp / (p.hpMax || A.HP_MAX), red ? '#f2e6d8' : INK, right);
-    bar(x, top + 36, bw * 0.8 + 0, 5, p.gd / A.GD_MAX, p.gd <= 2000 ? COL[0].main : '#3d5a6c', right);
+    bar(x, top + 36, bw * 0.8 + 0, 5, p.gd / A.GD_MAX, p.gd <= A.GD_LOW ? COL[0].main : '#3d5a6c', right);
     cx.font = `500 11px ${UIF}`; cx.fillStyle = red ? '#f2e6d8' : '#3b3d33';
     cx.fillText(`体力 ${Math.ceil(p.hp / 100)}　ガード ${Math.ceil(p.gd / 100)}` + (p.kit === 'ouka' ? `　桜華${p.tree ? '・' + A.TREE.name[p.tree.stage] + (p.tree.stage < 3 ? '　' + '●'.repeat(p.tree.n || 0) + '○'.repeat(Math.max(0, A.GROW.per - (p.tree.n || 0))) + (p.tree.stage === 2 ? '　強' + '◆'.repeat(p.tree.big || 0) + '◇'.repeat(Math.max(0, A.GROW.big - (p.tree.big || 0))) : '') : '') + (p.tree.u1 ? '' : '　花嵐◆') + (p.tree.u2 ? '' : '　天桜◆') : ''}` : p.kit === 'yata' ? '　八咫　横 ' + A.ECLN[p.ecl] + (p.ecl >= 1 ? ' ' + (p.ecl === 1 && p.fuku >= A.FUKU.max ? '満' : '●'.repeat(Math.floor(p.fuku * 5 / A.FUKU.max)) + '○'.repeat(5 - Math.floor(p.fuku * 5 / A.FUKU.max))) : '') + (p.ebuf > 0 ? '　強 ' + Math.ceil(p.ebuf / 60) + '秒' : '') + (p.haneUsed && !p.ground ? '' : '　羽跳◆') : ''), right ? W - m : m, top + 56);
   }
@@ -1530,7 +1530,7 @@ function drawView(v){
   // シールド: 耐久が減るほど小さく、残り2割で朱く
   for (const p of sim.p) if (p.st === 'guard' || p.st === 'bstun' || p.st === 'unguard') {
     const k = p.gd / A.GD_MAX, r = (28 + 50 * k) * cam.z, x = wx(p.x / FP), y = wy(p.y / FP + 62);
-    const low = p.gd <= 2000, c = low ? '200,55,45' : p.i ? '60,100,190' : '210,80,60';
+    const low = p.gd <= A.GD_LOW, c = low ? '200,55,45' : p.i ? '60,100,190' : '210,80,60';
     const fade = p.st === 'unguard' ? 0.4 : 1, hitk = p.st === 'bstun' ? 1.25 : 1;
     const g = cx.createRadialGradient(x, y, r * 0.2, x, y, r);
     g.addColorStop(0, `rgba(${c},${0.08 * fade})`); g.addColorStop(0.8, `rgba(${c},${0.26 * fade * hitk})`); g.addColorStop(1, `rgba(${c},${0.5 * fade * hitk})`);

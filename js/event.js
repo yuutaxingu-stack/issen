@@ -1,7 +1,7 @@
 /* =====================================================================
    一閃 イベント「八咫降臨」（2026-11-29）
    入口・ショップ・ミニゲーム「落羽返し」・ボス戦の一覧。
-   羽・品・衣装はサーバー（supabase/event.sql）が数える。公開前は神様アカウントにだけ見える。
+   羽・品・衣装はサーバー（supabase/event.sql）が数える。公開・期間は events.open / starts_at / ends_at（2026-12-04 全員に公開）。
    ===================================================================== */
 (function(){
 'use strict';
@@ -50,7 +50,7 @@ function drawSky(t){
 /* ---------- 入口の画面 ---------- */
 function fmtTerm(ev){
   const d = s => { const x = new Date(s); return `${x.getMonth() + 1}月${x.getDate()}日 ${x.getHours()}時`; };
-  if (!ev.open) return '期間は公開のときに決まります';
+  if (!ev.open) return '開催中';
   if (ev.starts && ev.ends) return `${d(ev.starts)} 〜 ${d(ev.ends)}`;
   if (ev.ends) return `${d(ev.ends)} まで`;
   return '開催中';
@@ -59,7 +59,6 @@ function render(){
   if (!S) return;
   $('e_fe').textContent = S.feathers;
   $('e_term').textContent = fmtTerm(S.ev) + `　・終わると残りの羽は1羽${S.ev.feather_coin}銭に`;
-  $('e_god').hidden = !(S.god && !S.ev.live); $('e_godp').hidden = !S.god;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
   ['shop', 'mini', 'boss'].forEach(k => { $('p_' + k).hidden = k !== TAB; });
   // ショップ
@@ -154,11 +153,6 @@ document.addEventListener('click', async e => {
     return;
   }
   if (b.dataset.boss && b.tagName === 'BUTTON' && !b.classList.contains('fig')) { location.href = 'action.html?m=boss&t=' + encodeURIComponent(b.dataset.boss) + '&r=' + Date.now().toString(36); return; }
-  if (b.dataset.god) {
-    try { S = await rpc('god_event_feathers', { p_ev: EV, p_n: b.dataset.god === 'add' ? 500 : 0, p_reset: b.dataset.god === 'reset' }); render(); msg(b.dataset.god === 'add' ? '羽を500足しました' : '進みを消しました'); }
-    catch (x) { msg(N.jp(x), true); }
-    return;
-  }
   if (b.id === 'e_mgo') { MG.open(); return; }
 });
 

@@ -83,7 +83,8 @@ begin
     'coins', coalesce(s.coins, 0), 'steel', coalesce(s.steel, 0),
     'owned', case when g then (select coalesce(jsonb_agg(c.id order by c.ord), '[]') from public.costume_catalog c) else to_jsonb(coalesce(o.owned, '{}')) end,
     'list', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'tier', c.tier, 'note', c.note, 'coin', c.coin_price, 'steel', c.steel_price, 'event', c.event) order by c.ord), '[]')
-             from public.costume_catalog c where c.event is null or g or c.id = any(coalesce(o.owned, '{}'))));  -- イベントの品は神様と持っている人にだけ見せる
+             from public.costume_catalog c where c.event is null or g or c.id = any(coalesce(o.owned, '{}'))
+               or exists (select 1 from public.events e where e.id = c.event and public.event_live(e))));  -- イベントの品は開催中ならみんなに、それ以外は神様と持っている人にだけ見せる
 end;
 $$;
 

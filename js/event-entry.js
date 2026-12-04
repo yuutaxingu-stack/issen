@@ -1,6 +1,6 @@
 /* =====================================================================
    タイトルの「八咫降臨」と「衣装」の札（見える人だけに出す）
-   公開前は神様アカウントだけ。見えるかどうかはサーバーの event_state が決める。
+   見えるかどうかはサーバーの event_state が決める（2026-12-04 全員に公開）。
    ===================================================================== */
 (function(){
   const N = window.IssenNet, btn = document.getElementById('m_event'), sub = document.getElementById('m_event_s');
@@ -26,10 +26,10 @@
       const { data, error } = await N.sb.rpc('event_state', { p_ev: 'yata' });
       if (error || !data || !data.visible || who !== u) return;
       btn.hidden = false; PREP = data.prep ? data : null;
-      sub.textContent = data.prep ? `準備中　羽 ${data.feathers}` : data.ev && data.ev.live ? `イベント開催中　羽 ${data.feathers}` : `公開前（神様だけ）　羽 ${data.feathers}`;
+      sub.textContent = data.prep ? `準備中　羽 ${data.feathers}` : `イベント開催中　羽 ${data.feathers}`;
     } catch (e) {}
   }
-  // 衣装屋の札（公開前は神様だけ）
+  // 衣装屋の札
   const cb = document.getElementById('m_costume'); let cwho = null;
   async function checkCos(){
     const u = N.user ? N.user.id : null; if (!cb || u === cwho) return; cwho = u;
@@ -38,7 +38,7 @@
       if (error || !data || cwho !== u) return;
       try { localStorage.setItem('issen-costume', data.wear || ''); } catch (e) {}
       if (!data.visible) return;
-      cb.hidden = false; if (!data.open) document.getElementById('m_costume_s').textContent = '公開前（神様だけ）';
+      cb.hidden = false;
     } catch (e) {}
   }
   // 2026-11-30 ユーザー指示: 八咫降臨の札はメニューの列ではなく、左上の「名・文・告」（名乗り・文箱・お知らせ）の下に置く

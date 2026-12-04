@@ -8,7 +8,7 @@ insert into public.katana_catalog (id, tier, box, in_gacha) values ('bokuto', '�
 on conflict (id) do update set tier = excluded.tier, box = excluded.box, in_gacha = false;
 
 -- ショップの「限定の一振り」を市販の木刀に（羽 800・一度だけ）
-update public.event_items set arg = 'bokuto', ready = true, name = '市販の木刀', note = '絶の一振り。鞘はない'
+update public.event_items set arg = 'bokuto', ready = true, name = '市販の木刀', note = '絶の一振り。透明な鞘ごしに木刀が見える'
 where event = 'yata' and id = 'katana';
 
 select id, tier, box, in_gacha from public.katana_catalog where id = 'bokuto';

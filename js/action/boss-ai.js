@@ -75,7 +75,7 @@ const T = {
   counterF: 150,    // ⑩ 転がった後、このコマ数のあいだ詰めて攻める
   shotDodgeF: 6,    // ⑩ 飛ぶ斬撃が体に触れるまであと何コマで前へ転がるか
   kinds: ['dash', 'jab', 'hane', 'nair'], // ⑫ 立ち回りで自分から攻める技（ダッシュ斬り・弱斬り・羽跳・空中斬）
-  keepFor: { dash: [170, 240], jab: [70, 115], hane: [280, 420], nair: [120, 220] }, // ⑫ 次に撃つ技ごとの間合い（px）
+  keepFor: { dash: [170, 240], jab: [70, 115], hane: [315, 345], nair: [120, 220] }, // ⑫ 次に撃つ技ごとの間合い（px）
   mixWait: 40,      // ⑫ 決めた技が撃てないまま、このコマ数たったら、ほかの技でも撃つ
   mixJit: 0.3,      // ⑫ 選ぶときの揺らぎ（同じ並びにならないように）
   mixMs: 6,         // ⑫ 一回の確かめに使う時間の上限（ミリ秒）
@@ -172,10 +172,11 @@ ZetsuAI.prototype.jabGuard = function(s, out){
   const id = (s.frame - p.mvf) + p.mv, guarding = ['guard', 'bstun', 'unguard'].includes(o.st);
   if (this.jabStop === id) return I(Object.assign({}, out, { A: 0, C: null, K: null }));
   if (!p.hitDone) { // まだ当たっていない: 守られそうなら、結果が出るまで次の段を押さない（押してあると守られても次の段が出る）
-    if (guarding && p.mvf >= MV[p.mv].s - 1) return I(Object.assign({}, out, { A: 0 }));
+    if ((guarding || p.mvf >= MV[p.mv].s + MV[p.mv].a) && p.mvf >= MV[p.mv].s - 1) return I(Object.assign({}, out, { A: 0 })); // 空振りで終わった段からも次の段は出さない
     return out;
   }
-  if (o.st !== 'bstun') return out; // 当たった（連撃はそのまま）
+  if (o.st === 'bstun') this.jabBlk = id; // ガードされた段を覚える（相手のガード硬直が段の硬直より先に解けても、守られた扱いのまま）
+  else if (this.jabBlk !== id) return out; // 当たった（連撃はそのまま）
   const next = JABS[p.mv];
   const go = p.mv === 'jab1' || o.gd <= MV.jab3.gd; // 二段目までは撃つ。三段目は削り切れるときだけ
   if (!go) { this.jabStop = id; this.route = null; this.combo = null; return I(Object.assign({}, out, { A: 0, C: null, K: null })); }
@@ -499,7 +500,8 @@ ZetsuAI.prototype.mixPick = function(s){
   const want = this.pickWant(s); if (!want) return null;
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
   const order = [want];
-  if (s.frame - this.wantSince >= T.mixWait) for (const k of this.kinds(s).sort((a, b) => this.score(a) - this.score(b))) if (k !== want) order.push(k);
+  const rush = s.frame < this.rushUntil || s.frame < this.counterUntil; // ⑧ 攻める・⑩ 攻めに転じる間は、決めた技を待たずに当たる技を撃つ
+  if (rush || s.frame - this.wantSince >= T.mixWait) for (const k of this.kinds(s).sort((a, b) => this.score(a) - this.score(b))) if (k !== want) order.push(k);
   for (const k of order) {
     if (now() - t0 > T.mixMs) break;
     const r = this.tryKind(s, k);

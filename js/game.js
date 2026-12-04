@@ -749,6 +749,7 @@ function drawBody(c,x,gy,h,face,J,o){
     else { const tip=[hf[0]+ca*0.56,hf[1]+sa*0.56]; poly([hf,tip],o.mono||'#eef2f5',lw*0.55); }
   }
   poly([J.neck,J.eF,J.hF],ink,lw);
+  if(CO){ const P=q=>[q[0]/KC,-q[1]/KC], e=P(J.eF), w=P(J.hF); cgo.ex=e[0]; cgo.ey=e[1]; cgo.wx=w[0]; cgo.wy=w[1]; cosL('arm'); } // 袖（腕の上に重ねる）
   const hq=M(hd); c.fillStyle=ink; c.beginPath(); c.arc(hq[0],hq[1],h*0.075,0,7); c.fill();
   if(band) poly([[hd[0]-0.072,hd[1]-0.012],[hd[0]+0.07,hd[1]-0.032]],o.mono||o.col,lw*0.85);
   cosL('head');

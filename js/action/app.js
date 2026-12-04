@@ -648,7 +648,7 @@ function drawFighter(p, fr){
   c.lineWidth = 7; c.beginPath(); c.moveTo(hx, hy); c.lineTo(shx, shy); c.stroke();
   if (CO) { c.save(); CO.draw(c, cos, 'body', cg); c.restore(); }
   // 帯
-  c.strokeStyle = col.main; c.lineWidth = 6; c.beginPath(); c.moveTo(hx - 6, hy + 4); c.lineTo(hx + 7, hy + 6); c.stroke();
+  if (!(CO && CO.LIST[cos] && CO.LIST[cos].dress)) { c.strokeStyle = col.main; c.lineWidth = 6; c.beginPath(); c.moveTo(hx - 6, hy + 4); c.lineTo(hx + 7, hy + 6); c.stroke(); } // 和服の衣装は帯も衣装が描く
   // 鞘
   if (!lookOf((GAME.kats || [])[p.i]).ns) { c.strokeStyle = '#2a2622'; c.lineWidth = 4; c.beginPath(); c.moveTo(hx + 4, hy + 6); c.lineTo(hx - 34, hy - 8); c.stroke(); } // 市販の木刀の鞘はフィルムなので見せない
   // 頭

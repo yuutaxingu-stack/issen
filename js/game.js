@@ -706,7 +706,7 @@ function drawBody(c,x,gy,h,face,J,o){
     return { hx:hp[0], hy:hp[1], shx:nk[0], shy:nk[1], hcx:hq[0], hcy:hq[1], lean:Math.atan2(nk[0]-hp[0],nk[1]-hp[1]), fr:tt*60, ink }; })();
   const cosL=L=>{ if(!CO) return; c.save(); c.translate(x,gy); c.scale(h*KC*face,-h*KC); CO.draw(c,o.cos,L,cgo); c.restore(); };
   cosL('back');
-  const tb=[hd[0]-0.065,hd[1]-0.012], band=!(CO&&IssenCostume.LIST[o.cos]&&IssenCostume.LIST[o.cos].band); // 衣装が鉢巻なら、いつもの鉢巻は巻かない
+  const tb=[hd[0]-0.065,hd[1]-0.012], CL=CO&&IssenCostume.LIST[o.cos], band=!(CL&&(CL.band||CL.dress)); // 衣装が鉢巻なら、いつもの鉢巻は巻かない。和服（dress）は鉢巻も帯も衣装に任せる
   if(band) poly([tb,[tb[0]-0.09,tb[1]+0.03+wav],[tb[0]-0.17,tb[1]+0.02-wav]],o.mono||o.col,lw*0.7);
   if(band) poly([tb,[tb[0]-0.08,tb[1]+0.06-wav],[tb[0]-0.14,tb[1]+0.085+wav]],o.mono||o.col,lw*0.6);
   poly([J.neck,J.eB,J.hB],ink,lw);
@@ -714,7 +714,7 @@ function drawBody(c,x,gy,h,face,J,o){
   poly([J.hip,J.kF,J.fF],ink,lw);
   poly([J.neck,J.hip],ink,lw*1.1);
   cosL('body');
-  poly([[J.hip[0]-0.05,J.hip[1]-0.02],[J.hip[0]+0.05,J.hip[1]-0.045]],o.mono||o.col,lw*1.35);
+  if(!(CL&&CL.dress)) poly([[J.hip[0]-0.05,J.hip[1]-0.02],[J.hip[0]+0.05,J.hip[1]-0.045]],o.mono||o.col,lw*1.35);
   const s2=[J.hip[0]+0.11,J.hip[1]-0.04]; let dx=0.36, dy=-0.12; const dl=Math.hypot(dx,dy); dx/=dl; dy/=dl;
   const s1=[s2[0]-dx*0.56,s2[1]-dy*0.56];
   const KD=o.kat&&o.kat.canvas?o.kat:null; const kimg=KD?(o.mono?KD.pale:KD.canvas):(o.mono?KIMG_PALE:(KIMG.complete&&KIMG.naturalWidth?KIMG:null));

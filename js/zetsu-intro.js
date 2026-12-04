@@ -1,7 +1,7 @@
 /* 絶の刀の抜刀（対戦に入るとき、立ち合いの前に一度だけ流すカットイン）
    一閃（js/game.js）と新・一閃・八咫降臨（js/action/app.js）で同じ絵を使う。絶の刀にだけ付ける。
    刀身の向きは刀帳にそろえる: 刃が上。桜華の絵は元は刃が下なので上下を返す（flip）、八咫と市販の木刀の絵は元から刃が上。
-   市販の木刀の鞘は透明なフィルム: 鞘の絵は無く、フィルム越しに木刀が見えたまま、フィルムだけが滑り落ちる。
+   市販の木刀の鞘は透明なフィルム（ユーザーの絵 assets/katana_bokuto_film.png）: フィルム越しに木刀が見えたまま、フィルムだけが滑り落ちる。
    IssenZetsuIntro.draw(cx, W, H, t, id, o)  t = 0〜LEN のコマ（60コマ = 1秒）、o = { who: 上に出す名, col: その色 } */
 (function (root) {
   'use strict';
@@ -13,7 +13,7 @@
     yata: { mei: '八咫', flip: false, src: 'assets/katana_yata.png?v=3', saya: 'assets/katana_yata_saya.png?v=3',
       bg: ['#020203', '#2a2a30'], glow: 'rgba(255,255,255,.85)', name: '#ffffff', shadow: 'rgba(255,255,255,.9)', seal: ['#0a0a0c', '#f4f4f6', 'rgba(255,255,255,.85)'],
       parts: 'feather', pc: ['#f8f8fb', '#0c0c0f'] },
-    bokuto: { mei: '市販の木刀', flip: false, src: 'assets/katana_bokuto.png', saya: null,
+    bokuto: { mei: '市販の木刀', flip: false, src: 'assets/katana_bokuto.png', saya: null, film: 'assets/katana_bokuto_film.png',
       bg: ['#040805', '#1f3a1c'], glow: 'rgba(170,220,130,.8)', name: '#eef6e2', shadow: 'rgba(110,170,80,1)', seal: ['#2f5a2a', '#e8f2dc', null],
       parts: 'leaf', pc: ['#7fae55', '#a8d680', '#4e7f36', '#c8e6a4'] }
   };
@@ -24,7 +24,7 @@
   const SEED = []; { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 160; i++) SEED.push({ x: r(), y: r(), s: 1 + r() * 2, r: r() * 6 }); }
   const has = id => !!ART[id];
   // 先に絵を読んでおく（対戦の画面を開いたときに呼ぶ）
-  function preload(ids){ (ids || Object.keys(ART)).forEach(id => { const a = ART[id]; if (a) { img(a.src); img(a.saya); } }); }
+  function preload(ids){ (ids || Object.keys(ART)).forEach(id => { const a = ART[id]; if (a) { img(a.src); img(a.saya); img(a.film); } }); }
 
   function part(cx, a, q, i, x, y, t){
     const s = q.s;
@@ -55,13 +55,8 @@
     if (a.flip) { cx.translate(0, cy); cx.scale(1, -1); cx.translate(0, -cy); }
     if (!a.saya) { // 市販の木刀: 透明なフィルム越しに、初めから木刀が見えている
       if (ok(B)) { cx.save(); cx.shadowColor = a.glow; cx.shadowBlur = 14 + 26 * ease; cx.drawImage(B, x0 + ease * kw * 0.04, cy - kh / 2, kw, kh); cx.restore(); }
-      if (pull < 1) { const fx = x0 + kw * MOUTH / KW + pull * kw * 0.5, fw = kw * (1 - MOUTH / KW) * 0.98, fy = cy - kh * 0.5, fh = kh * 0.92;
-        cx.save(); cx.globalAlpha = fin * inA * (1 - pull);
-        cx.fillStyle = 'rgba(235,245,240,.16)'; cx.beginPath(); cx.roundRect ? cx.roundRect(fx, fy, fw, fh, fh / 2) : cx.rect(fx, fy, fw, fh); cx.fill();
-        cx.fillStyle = 'rgba(255,255,255,.55)'; cx.fillRect(fx + fh * 0.4, fy + fh * 0.16, fw - fh * 0.8, 1.5);
-        cx.fillStyle = 'rgba(255,255,255,.22)'; cx.fillRect(fx + fh * 0.4, fy + fh * 0.78, fw - fh * 0.8, 1);
-        cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 1; cx.beginPath(); cx.roundRect ? cx.roundRect(fx, fy, fw, fh, fh / 2) : cx.rect(fx, fy, fw, fh); cx.stroke();
-        cx.restore(); }
+      const F = img(a.film); // ユーザーの描いたフィルムの鞘。木刀と同じ枠の絵なので、そのまま重ねて滑らせる
+      if (ok(F) && pull < 1) { cx.save(); cx.globalAlpha = fin * inA * (1 - pull * 0.8); cx.drawImage(F, x0 + pull * kw * 0.5, cy - kh / 2, kw, kh); cx.restore(); }
     } else {
       // 鞘から刃が抜けていく（鯉口から先は鞘の中なので、抜けた分だけ刃を見せる）
       if (ok(B)) { const show = MOUTH / KW + (1 - MOUTH / KW) * ease;
